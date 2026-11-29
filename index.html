@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nov 2026 Price Lists and Bonus</title>
+<title>Nov 2026 Price Lists and Bonus Scheme</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: sticky header with tabs and search, then one dense table per group; bonus tab ends with a claim checker. */
 :root{
   --bg:#f6f8fa; --surface:#ffffff; --fg:#14202b; --muted:#5b6b79; --line:#dbe3ea;
   --accent:#0a7fb8; --head:#00AFEF; --head-fg:#ffffff; --hl:#fff3a3; --hl-fg:#4a3b00;
@@ -78,12 +77,38 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bad{color:#ff8a80}}
 :root[data-theme="dark"] .bad{color:#ff8a80}
 [hidden]{display:none!important}
-</style></head><body>
 
+.tool{font:inherit;font-weight:600;padding:7px 12px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.tool.alt{background:var(--surface);color:var(--accent)}
+.tool:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+td.cp{font-size:12.5px;color:var(--muted);min-width:220px}
+td.cp .na{font-style:italic}
+.ptitle{display:none}
+#pnote{margin:8px 0 0}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#333;--line:#999;--head:#00AFEF;--head-fg:#fff;--hl:#fff3a3;--hl-fg:#000}
+  body{padding:0;font-size:9.5px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body::before,header .bar,.legend,#pnote,.noprint{display:none!important}
+  header{position:static;border:0;padding:0}
+  h1{font-size:15px;margin:0 0 2px}
+  .ptitle{display:block;font-size:10px;color:#333;margin-bottom:6px}
+  .wrap{max-width:none}
+  section{margin-top:10px;break-before:auto}
+  section.newpage{break-before:page}
+  .scroll{overflow:visible;border:1px solid #999;border-radius:0}
+  th{font-size:9px;padding:4px 5px}
+  td{padding:3px 5px}
+  td.cp{font-size:8.5px;color:#222;min-width:0}
+  tr{break-inside:avoid}
+  thead{display:table-header-group}
+}
+</style></head><body>
 <div class="wrap">
 <header>
   <div class="brand">Beon Life Health Care · Millennium Laboratories</div>
   <h1>November 2026 Price Lists and Bonus Scheme</h1>
+  <div class="ptitle">Complete price list with compositions and bonus scheme · Elegant, Excellent and Sellvis · printed <span id="pdate"></span></div>
   <div class="bar">
     <div class="tabs" role="tablist">
       <button role="tab" id="t-el" aria-selected="true">Elegant</button>
@@ -91,14 +116,16 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
       <button role="tab" id="t-bo" aria-selected="false">Bonus scheme</button>
     </div>
     <input id="q" type="search" placeholder="Search product or ingredient" aria-label="Search product or ingredient">
+    <button type="button" class="tool" id="pr">Print / Save PDF</button>
+    <a class="tool alt" href="bonus.html">Claim calculator (SM/ASM login)</a>
   </div>
+  <p class="note" id="pnote" hidden></p>
 </header>
-
 <div class="legend" id="legend"></div>
 <main id="main"></main>
 </div>
-
 <script>
+// price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 var EL=[
 ["BEON VIZTAT DROP","30 ml",265,155],["BEON VIZTAT DROP","10 ml",null,110],
@@ -174,177 +201,54 @@ var BX=[
 var BS=[
 ["PRACRAN SACHETS","10's",150,10,1,135],["ORA OIL","10 ml",110,11,1,101],["SOGEL MOUTH GEL","20 mg",95,11,1,87],["KALIFER-D SYP","120 ml",105,10,1,95]
 ];
+var CE=["SYMPTOMATIC MOUTH SORE RELIEF", "SYMPTOMATIC MOUTH SORE RELIEF", "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG", "VITAMIN D3 & K2 LIQUID FOR KIDS", "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG", "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate", "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate", "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate", "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate", "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate", "Licorice / Black Pepper Extract, Thyme & Anise Oil", "Licorice / Black Pepper Extract, Thyme & Anise Oil", "Ivy Leaf, Licorice & Thyme Extract", "Ivy Leaf, Licorice & Thyme Extract", "Prune Juice and Senna Leaf Extract", "Prune Juice and Senna Leaf Extract", "Foeniculum vulgare, Mentha piperita, Carum carvi & Ginger Ext", "Nutrivigor complete balanced milk powder", "Nutrivigor complete balanced milk powder", "VITAMIN C 500MG (DIETARY SUPPLEMENT)", "VITAMIN C 500MG (DIETARY SUPPLEMENT)", "Zinc Oxide & Acacia Extract", "Cuminum cyminum Extract + Peppermint Ext", "Cuminum cyminum Extract + Peppermint Ext", "Calcium Carbonate + Vitamin D3 + Vitamin K2", "Calcium Carbonate + Vitamin D3 + Vitamin K2", "Emblica officinalis, Achillea millefolium, Elettaria", "VITAMIN B COMPLEX WITH LYSINE", "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)", "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)", "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)", "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)", "12 MULTIVITAMINS & MINERALS", "12 MULTIVITAMINS & MINERALS", "12 MULTIVITAMINS & MINERALS", "Cranberry, Ginger powdered Extract & Vitamin C", "CO-ENZYME Q10 50MG", "Calcium with Vitamin C + Vitamin K2", "Calcium with Vitamin C + Vitamin K2", "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT", "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT", "Myo-Inositol + L-Methyl Folate", "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS", "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS", "IRON + FOLIC ACID + VITAMIN B12", "IRON + FOLIC ACID + VITAMIN B12", "IRON + FOLIC ACID + VITAMIN B12", "MULTIVITAMINS + MINERALS for AMD & eye health", "MULTIVITAMINS + MINERALS for AMD & eye health", "Black Mulberry & Mulathi Extract", "DIETARY SUPPLEMENT VITAMIN D3 5000 IU", "DIETARY SUPPLEMENT", "DIETARY SUPPLEMENT", "MECOBALAMIN 500MCG AS VITAMIN B12", "18 MULTIVITAMINS & MINERALS", "18 MULTIVITAMINS & MINERALS"], CX=["Vitamin D3 (200,000 IU) + K2", "CHOLECALCIFEROL 1500 IU VITAMIN D + VITAMIN A", "VITAMIN D3 200,000 IU (SUGAR FREE)", "Tribulus Terrestris, Maca Root, Panax Ginseng, Tongkat Ali, Green Tea, L-Arginine HCl, Horny Goat Weed, Magnesium Sulphate, Vitamin B3 USP", "Peppermint Oil USP, Anise Oil USP, Clove Oil USP, Cardamom Oil USP, Fennel Oil USP", "Fennel Ext + Caraway Ext + Coriander Ext + Black Pepper Ext + Mango Powder Ext + Zingiber Ext", "Vitex negundo Ext + Ocimum sanctum Ext + Mentha piperita Ext + Orange Peel Ext + Glycyrrhiza glabra Ext", "Natural remedy for cough, fever, pain", "DIETARY SUPPLEMENT (BEAUTY SHOTS)", "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE", "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE", "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU", "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU", "BIOTIN (B7) DIETARY SUPPLEMENT for skin, nail & hair", "Cranberry, Ginger powdered Extract & Vitamin C", "Cuminum cyminum Extract + Peppermint Ext", "Cuminum cyminum Extract + Peppermint Ext", "LACTOBACILLUS RHAMNOSUS LRA05 USP 5 BILLION + BIFIDOBACTERIUM LACTIS BLA80 USP 2 BILLION", "Zinc & Vitamin C", "Vitamin C & E", "FOLIC ACID", "Zingiber officinale USP, Thyme USP, Mentha piperita USP, Pimpinella anisum USP, Cinnamon USP", "Potassium Chloride USP, Sodium Chloride USP, Vitamin C", "Fish Oil, Vitamin A, C, D3, E", "Fish Oil, Vitamin A, C, D3, E", null, null, "L-METHYLFOLATE 400MCG + OMEGA-3 1000MCG", "OMEGA-3, CO-ENZYME Q10, L-ARGININE", "Horse Chestnut USP & Suranjan", "Ferrous Sulphate (BP) & Folic Acid (BP)", "Ferrous Sulphate (BP) & Folic Acid (BP)", "Ferrous Sulphate (BP) & Folic Acid (BP)", "Magnesium Glycinate 500MG", "Magnesium Glycinate 500MG", "Magnesium Glycinate 500MG", "Complete Multivitamin & Minerals", "Complete Multivitamin & Minerals", "Calcium Carbonate & Vitamin D3", "Calcium Carbonate & Vitamin D3", "Calcium Carbonate & Vitamin D3", "VITAMIN C + CALCIUM + VITAMIN D", "Black Mulberry USP & Mulathi USP"], CF=["CALCIUM & VITAMIN C", "CRANBERRY JUICE EXT 200MG + VITAMIN C 50MG", "12 MULTIVITAMINS & MINERALS", "VITAMIN D3", "GINKGO BILOBA (DIETARY SUPPLEMENT)", "L-METHYLFOLATE + MYO-INOSITOL + D-CHIRO-INOSITOL"], CA=["PEPPERMINT OIL (BP) + MENTHOL (USP) + EUCALYPTUS OIL (USP)", "MADE FROM NATURAL INGREDIENTS"];
+function addComp(rows,c){c.forEach(function(x,i){if(x&&rows[i]&&typeof rows[i][5]!=='string'){rows[i][4]=rows[i][4]||0;rows[i][5]=x}})}
+addComp(EL,CE);addComp(EXM,CX);addComp(SF,CF);addComp(SA,CA);
 
-var tab="el", query="";
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function fmt(v){return v==null?'<span class="na">—</span>':(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0})}
-function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
 
-function priceTable(title,rows){
+var tab="el", query="", printing=false;
+function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
+function priceTable(title,rows,cls){
   var f=rows.filter(match), h="";
   f.forEach(function(r){
-    var comp=(typeof r[5]==="string")?'<br><span class="comp">'+esc(r[5])+'</span>':'';
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+comp+'</td><td>'+esc(r[1])+'</td><td class="n">'+fmt(r[2])+
+    var c=(typeof r[5]==="string")?esc(r[5]):'<span class="na">pending</span>';
+    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n">'+fmt(r[2])+
        '</td><td class="n'+(r[4]?' hl':'')+'">'+fmt(r[3])+'</td></tr>';
   });
-  return '<section><h2>'+esc(title)+'</h2><div class="scroll">'+(f.length?
-    '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table>'
+  return '<section'+(cls?' class="'+cls+'"':'')+'><h2>'+esc(title)+'</h2><div class="scroll">'+(f.length?
+    '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Composition</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table>'
     :'<div class="empty">No product matches your search.</div>')+'</div></section>';
 }
-// bonus claim check filter state: "all" means not used
-var fg="all", fb="all", fp="all";
-var Q={}; // entered quantities, kept across filters: Q[k]={s:sold,c:claimed}
-var GL={el:"Elegant",ex:"Excellent (Millennium)",sv:"Excellent (Sellvis)"};
-var DISC={el:12,ex:12,sv:10};
-var ALLB=[];
-BE.forEach(function(r){ALLB.push({r:r,g:"el"})});
-BX.forEach(function(r){ALLB.push({r:r,g:"ex"})});
-BS.forEach(function(r){ALLB.push({r:r,g:"sv"})});
-var OFF={el:0,ex:BE.length,sv:BE.length+BX.length};
-function filterOn(){return fg!=="all"||fb!=="all"||fp!=="all"}
-function bmatch(k){
-  var o=ALLB[k], r=o.r;
-  if(!match(r))return false;
-  if(fg!=="all"&&o.g!==fg)return false;
-  if(fb!=="all"&&r[3]+"+"+r[4]!==fb)return false;
-  if(fp!=="all"&&String(k)!==fp)return false;
-  return true;
-}
-function rs(v){return "Rs "+(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
-// one product's claim: valid units = floor(sold / N) x M
-function line(k){
-  var q=Q[k]; if(!q||(q.s===""&&q.c===""))return null;
-  var r=ALLB[k].r, s=+q.s||0, c=+q.c||0;
-  var max=Math.floor(s/r[3])*r[4], ok=Math.min(c,max), ex=c-ok;
-  return {s:s,c:c,max:max,ok:ok,ex:ex,cv:c*r[2],xv:ex*r[2],av:ok*r[2]};
-}
-function bonusTable(title,rows,g){
-  var claim=filterOn(), h="", n=0;
-  rows.forEach(function(r,i){
-    var k=OFF[g]+i; if(!bmatch(k))return; n++;
+function exTables(first){return priceTable("Excellent Group (Millennium)",EXM,first)+priceTable("Sellvis (Fresh Pharma)",SF)+priceTable("Sellvis (Al Ain Neutro)",SA)}
+function bonusList(title,rows,cls){
+  var f=rows.filter(match), h="";
+  f.forEach(function(r){
     var hl=r[6]?' hl':'';
-    h+='<tr><td class="sr">'+(k+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+r[2]+
-       '</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td>';
-    if(!claim){ h+='<td class="n after'+hl+'">'+r[5]+'</td></tr>'; return; }
-    var q=Q[k]||{s:"",c:""};
-    h+='<td class="in"><input type="number" min="0" inputmode="numeric" data-k="'+k+'" data-f="s" value="'+q.s+'" aria-label="Quantity sold, '+esc(r[0])+'"></td>'+
-       '<td class="in"><input type="number" min="0" inputmode="numeric" data-k="'+k+'" data-f="c" value="'+q.c+'" aria-label="Bonus units claimed, '+esc(r[0])+'"></td>'+
-       '<td class="n" id="mx'+k+'"></td><td class="n" id="ex'+k+'"></td><td class="n" id="cv'+k+'"></td><td class="n" id="xv'+k+'"></td><td class="n b" id="av'+k+'"></td></tr>';
+    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+r[2]+'</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td><td class="n after'+hl+'">'+r[5]+'</td></tr>';
   });
-  if(!n) return (claim||query)?"":"";
-  var head='<th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th>'+
-    (claim?'<th class="n">Qty sold</th><th class="n">Bonus claimed</th><th class="n">Max valid</th><th class="n">Rejected units</th><th class="n">Claim value</th><th class="n">Rejected value</th><th class="n">Accepted value</th>'
-          :'<th class="n">After bonus</th>');
-  var foot=claim?'<tfoot><tr><td colspan="9" class="r">'+esc(title)+' subtotal</td><td class="n" id="gcv-'+g+'"></td><td class="n" id="gxv-'+g+'"></td><td class="n b" id="gav-'+g+'"></td></tr>'+
-    '<tr><td colspan="11" class="r">Less '+DISC[g]+'% DP discount</td><td class="n" id="gds-'+g+'"></td></tr>'+
-    '<tr class="net"><td colspan="11" class="r">Net bonus claim, '+esc(title)+'</td><td class="n b" id="gnt-'+g+'"></td></tr></tfoot>':'';
-  return '<section><h2>'+esc(title)+'</h2><div class="scroll"><table class="'+(claim?'claim':'')+'"><thead><tr>'+head+'</tr></thead><tbody>'+h+'</tbody>'+foot+'</table></div></section>';
+  if(!f.length)return query?"":"";
+  return '<section'+(cls?' class="'+cls+'"':'')+'><h2>'+esc(title)+'</h2><div class="scroll"><table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
 }
-function schemes(){
-  var s=[];
-  ALLB.forEach(function(o){var k=o.r[3]+"+"+o.r[4];if(s.indexOf(k)<0)s.push(k)});
-  s.sort(function(a,b){return parseInt(b)-parseInt(a)||a.localeCompare(b)});
-  return s;
-}
-function calc(){
-  var g='<option value="all">All groups</option>'+Object.keys(GL).map(function(k){return '<option value="'+k+'">'+GL[k]+'</option>'}).join("");
-  var b='<option value="all">All bonus schemes</option>'+schemes().map(function(x){return '<option value="'+x+'">'+x+'</option>'}).join("");
-  return '<div class="calc"><h2>Bonus claim check</h2><div class="fields">'+
-   '<label>Group<select id="c-g">'+g+'</select></label>'+
-   '<label>Bonus scheme<select id="c-b">'+b+'</select></label>'+
-   '<label>Product<select id="c-p"></select></label>'+
-   '<div class="btns"><button type="button" id="c-x" class="clear">Clear filter</button><button type="button" id="c-z" class="clear">Clear qty</button></div></div>'+
-   '<p class="note" id="c-n"></p>'+
-   '<p class="note">Apply any filter to enter quantities against each product. Max valid bonus = (sold ÷ N, rounded down) × M. Units claimed above that are rejected and valued at TP. The DP discount is then deducted: 12% for Elegant and Excellent, 10% for Sellvis. Quantities stay when you change the filter; the summary counts every product you have filled in.</p></div>';
-}
-function fillProducts(){
-  fg=$("c-g").value; fb=$("c-b").value;
-  var h='<option value="all">All products</option>',n=0,keep=false;
-  ALLB.forEach(function(o,i){
-    if((fg==="all"||o.g===fg)&&(fb==="all"||o.r[3]+"+"+o.r[4]===fb)){
-      n++;h+='<option value="'+i+'">'+esc(o.r[0])+' '+esc(o.r[1])+' · '+o.r[3]+'+'+o.r[4]+'</option>';
-      if(String(i)===fp)keep=true;
-    }
-  });
-  if(!keep)fp="all";
-  $("c-p").innerHTML=n?h:'<option value="all">No product with this bonus</option>';
-  $("c-p").value=fp;
-  $("c-n").textContent=filterOn()?(n+(n===1?" product matches":" products match")+" the filter"):"No filter applied: showing the full bonus list.";
-  renderBT();
-}
-function pickProduct(){fp=$("c-p").value; renderBT()}
-function clearFilter(){fg=fb=fp="all"; $("c-g").value="all"; $("c-b").value="all"; fillProducts()}
-function clearQty(){Q={}; renderBT()}
-function setText(id,v){var e=$(id); if(e)e.innerHTML=v}
-function update(){
-  var G={el:{cv:0,xv:0,av:0},ex:{cv:0,xv:0,av:0},sv:{cv:0,xv:0,av:0}};
-  var S={p:0,pr:0,uc:0,ua:0,ux:0,cv:0,xv:0,av:0,ds:0,rej:[]};
-  ALLB.forEach(function(o,k){
-    var L=line(k);
-    if(L){
-      G[o.g].cv+=L.cv; G[o.g].xv+=L.xv; G[o.g].av+=L.av;
-      if(L.c>0){S.p++; S.uc+=L.c; S.ua+=L.ok; S.ux+=L.ex}
-      if(L.ex>0){S.pr++; S.rej.push(esc(o.r[0])+' '+esc(o.r[1])+': '+L.ex+' of '+L.c+' rejected (max '+L.max+')')}
-    }
-    setText("mx"+k,L?L.max:"");
-    setText("ex"+k,L?'<span class="'+(L.ex?'bad':'')+'">'+L.ex+'</span>':"");
-    setText("cv"+k,L?rs(L.cv):""); setText("xv"+k,L?(L.xv?'<span class="bad">'+rs(L.xv)+'</span>':rs(0)):""); setText("av"+k,L?rs(L.av):"");
-  });
-  Object.keys(G).forEach(function(g){
-    var d=G[g].av*DISC[g]/100;
-    S.cv+=G[g].cv; S.xv+=G[g].xv; S.av+=G[g].av; S.ds+=d;
-    setText("gcv-"+g,rs(G[g].cv)); setText("gxv-"+g,rs(G[g].xv)); setText("gav-"+g,rs(G[g].av));
-    setText("gds-"+g,"− "+rs(d)); setText("gnt-"+g,rs(G[g].av-d));
-  });
-  var sm=$("sum"); if(!sm)return;
-  if(!filterOn()){sm.innerHTML="";return}
-  if(!S.p&&!S.cv){sm.innerHTML='<div class="calc"><h2>Claim summary</h2><p class="note">Enter quantity sold and bonus units claimed against the products to see the summary.</p></div>';return}
-  var net=S.av-S.ds;
-  sm.innerHTML='<div class="calc"><h2>Claim summary</h2><div class="out">'+
-   '<div><span>Products claimed</span><b>'+S.p+'</b></div>'+
-   '<div><span>Products with rejections</span><b class="'+(S.pr?'bad':'')+'">'+S.pr+'</b></div>'+
-   '<div><span>Bonus units claimed</span><b>'+S.uc+'</b></div>'+
-   '<div><span>Units accepted</span><b>'+S.ua+'</b></div>'+
-   '<div><span>Units rejected</span><b class="'+(S.ux?'bad':'')+'">'+S.ux+'</b></div>'+
-   '<div><span>Total claim value</span><b>'+rs(S.cv)+'</b></div>'+
-   '<div><span>Rejected value</span><b class="'+(S.xv?'bad':'')+'">'+rs(S.xv)+'</b></div>'+
-   '<div><span>Accepted value</span><b>'+rs(S.av)+'</b></div>'+
-   '<div><span>Less DP discount</span><b>'+rs(S.ds)+'</b></div>'+
-   '<div class="tot"><span>Final bonus claim</span><b>'+rs(net)+'</b></div></div>'+
-   (S.rej.length?'<p class="note"><b>Rejected:</b> '+S.rej.join('; ')+'.</p>':'<p class="note">No units rejected.</p>')+
-   '<p class="note">Discount: 12% on Elegant and Excellent accepted value, 10% on Sellvis.</p></div>';
-}
-function renderBT(){
-  var h=bonusTable("Elegant Group",BE,"el")+bonusTable("Excellent Group (Millennium)",BX,"ex")+bonusTable("Excellent Group (Sellvis)",BS,"sv");
-  $("bt").innerHTML=(h||'<section><div class="scroll"><div class="empty">No product matches the filter.</div></div></section>')+'<div id="sum"></div>';
-  update();
-}
-function onQty(e){
-  var t=e.target; if(!t.dataset||t.dataset.k===undefined)return;
-  var k=t.dataset.k, v=t.value===""?"":Math.max(0,Math.floor(+t.value||0));
-  Q[k]=Q[k]||{s:"",c:""}; Q[k][t.dataset.f]=v===""?"":String(v);
-  update();
+function bonusAll(cls){
+  var h=bonusList("Bonus scheme · Elegant Group",BE,cls)+bonusList("Bonus scheme · Excellent Group (Millennium)",BX)+bonusList("Bonus scheme · Excellent Group (Sellvis)",BS);
+  return h||'<section><div class="scroll"><div class="empty">No product matches your search.</div></div></section>';
 }
 function render(){
   var lg=$("legend"), m=$("main");
+  if(printing){ m.innerHTML=priceTable("Elegant Group",EL)+exTables("newpage")+bonusAll("newpage"); return; }
+  if(tab==="bo"){
+    lg.innerHTML='<span><span class="chip">Yellow</span> changed this month</span><span>Bonus slabs below 10+1 are special bonuses for stock clearance</span><span>After bonus is a rough guide only</span>';
+    m.innerHTML=bonusAll(); return;
+  }
   if(tab==="el"){
     lg.innerHTML='<span><span class="chip">Yellow</span> rate changed this month</span><span><span class="na">—</span> not available yet</span><span>DP is commonly called TP</span>';
     m.innerHTML=priceTable("Elegant Group",EL);
-  }else if(tab==="ex"){
-    lg.innerHTML='<span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span><span class="chip new">Green</span> composition added 29-Nov-2026</span><span>DP is commonly called TP</span>';
-    m.innerHTML=priceTable("Excellent Group (Millennium)",EXM)+priceTable("Sellvis (Fresh Pharma)",SF)+priceTable("Sellvis (Al Ain Neutro)",SA);
   }else{
-    lg.innerHTML='<span><span class="chip">Yellow</span> changed this month</span><span>Bonus slabs below 10+1 are special bonuses for stock clearance</span>';
-    m.innerHTML=calc()+'<div id="bt"></div>';
-    $("c-g").value=fg; $("c-b").value=fb;
-    $("c-g").addEventListener("change",fillProducts);
-    $("c-b").addEventListener("change",fillProducts);
-    $("c-p").addEventListener("change",pickProduct);
-    $("c-x").addEventListener("click",clearFilter);
-    $("c-z").addEventListener("click",clearQty);
-    $("bt").addEventListener("input",onQty);
-    fillProducts();
+    lg.innerHTML='<span><span class="chip">Yellow</span> rate changed this month</span><span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span>DP is commonly called TP</span>';
+    m.innerHTML=exTables();
   }
 }
 function setTab(t){
@@ -352,13 +256,23 @@ function setTab(t){
   [["el","t-el"],["ex","t-ex"],["bo","t-bo"]].forEach(function(x){$(x[1]).setAttribute("aria-selected",x[0]===t?"true":"false")});
   render();
 }
+// printing always gives the complete list (both groups, search ignored)
+var saved="";
+function beforePrint(){ if(printing)return; printing=true; saved=query; query=""; $("pdate").textContent=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}); render(); }
+function afterPrint(){ if(!printing)return; printing=false; query=saved; render(); }
+window.addEventListener("beforeprint",beforePrint);
+window.addEventListener("afterprint",afterPrint);
+$("pr").onclick=function(){
+  beforePrint();
+  var n=$("pnote");
+  try{ window.print(); }catch(e){}
+  setTimeout(afterPrint,500);
+  if(window.self!==window.top){ n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and press Print / Save PDF there; choose "Save as PDF" as the printer to export.'; }
+};
 $("t-el").onclick=function(){setTab("el")};
 $("t-ex").onclick=function(){setTab("ex")};
 $("t-bo").onclick=function(){setTab("bo")};
-$("q").addEventListener("input",function(e){
-  query=e.target.value.trim().toLowerCase();
-  if(tab==="bo")renderBT();else render();
-});
+$("q").addEventListener("input",function(e){query=e.target.value.trim().toLowerCase();render()});
 render();
 </script>
 </body></html>
