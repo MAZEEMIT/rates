@@ -81,25 +81,44 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
 .tool{font:inherit;font-weight:600;padding:7px 12px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .tool.alt{background:var(--surface);color:var(--accent)}
 .tool:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-td.cp{font-size:12.5px;color:var(--muted);min-width:220px}
+td.cp{font-size:12px;color:var(--muted);min-width:180px;max-width:300px}
+table.pl td,table.pl th,table.bl td,table.bl th{border:1px solid var(--line)}
+td.rs{white-space:nowrap}
+.bnote{margin-top:14px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.6;max-width:760px}
+.bnote .mon{color:#d33a2c}
 td.cp .na{font-style:italic}
 .ptitle{display:none}
 #pnote{margin:8px 0 0}
-@page{size:A4 landscape;margin:10mm}
+@page{size:A4 portrait;margin:0.25in}
+.prsel{width:auto;flex:0 0 auto;font-weight:600;color:#fff;background:var(--accent);border-color:var(--accent);cursor:pointer}
+.prsel option{color:var(--fg);background:var(--surface)}
 @media print{
-  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#333;--line:#999;--head:#00AFEF;--head-fg:#fff;--hl:#fff3a3;--hl-fg:#000}
-  body{padding:0;font-size:9.5px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#333;--line:#999;--head:#00AFEF;--head-fg:#fff;--hl:#fff3a3;--hl-fg:#000;--pf:9px;--cf:7.5px;--pv:2px}
+  body{padding:0;font-size:var(--pf);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body::before,header .bar,.legend,#pnote,.noprint{display:none!important}
   header{position:static;border:0;padding:0}
-  h1{font-size:15px;margin:0 0 2px}
-  .ptitle{display:block;font-size:10px;color:#333;margin-bottom:6px}
+  .brand{font-size:8.5px}
+  header h1{font-size:15px;margin:0 0 1px}
+  .ptitle{display:block;font-size:9.5px;color:#333;margin-bottom:4px}
   .wrap{max-width:none}
-  section{margin-top:10px;break-before:auto}
+  section{margin-top:8px;break-before:auto}
   section.newpage{break-before:page}
-  .scroll{overflow:visible;border:1px solid #999;border-radius:0}
-  th{font-size:9px;padding:4px 5px}
-  td{padding:3px 5px}
-  td.cp{font-size:8.5px;color:#222;min-width:0}
+  h2{font-size:12.5px;font-weight:800;color:#000;letter-spacing:.06em;margin:0 0 3px}
+  .scroll{overflow:visible;border:1px solid #888;border-radius:0}
+  table{table-layout:fixed;width:100%}
+  th{font-size:calc(var(--pf) - 0.5px);padding:var(--pv) 4px;white-space:nowrap;vertical-align:middle}
+  td{padding:var(--pv) 4px;line-height:1.25;vertical-align:middle;font-size:var(--pf)}
+  table.pl td,table.pl th,table.bl td,table.bl th{border:0.75px solid #888}
+  table.pl col.c1{width:4%} table.pl col.c2{width:28%} table.pl col.c3{width:8%} table.pl col.c4{width:38%} table.pl col.c5{width:11%} table.pl col.c6{width:11%}
+  table.bl col.b1{width:5%} table.bl col.b2{width:41%} table.bl col.b3{width:12%} table.bl col.b4{width:14%} table.bl col.b5{width:14%} table.bl col.b6{width:14%}
+  td.name{font-size:var(--pf)}
+  td.cp{font-size:var(--cf);line-height:1.2;color:#222;min-width:0;max-width:none}
+  td.sr{font-size:calc(var(--pf) - 1px);text-align:center}
+  table.bl th{font-size:11px;padding:5px 6px}
+  table.bl td,table.bl td.name{font-size:12px;padding:4px 6px}
+  table.bl td.sr{font-size:11px}
+  .bnote{font-size:12.5px;border-radius:0;border-color:#888;max-width:none;margin-top:12px;break-inside:avoid}
+  .bnote .mon{color:#c00}
   tr{break-inside:avoid}
   thead{display:table-header-group}
 }
@@ -107,8 +126,8 @@ td.cp .na{font-style:italic}
 <div class="wrap">
 <header>
   <div class="brand">Beon Life Health Care · Millennium Laboratories</div>
-  <h1>November 2026 Price Lists and Bonus Scheme</h1>
-  <div class="ptitle">Complete price list with compositions and bonus scheme · Elegant, Excellent and Sellvis · printed <span id="pdate"></span></div>
+  <h1 id="h1">November 2026 Price Lists and Bonus Scheme</h1>
+  <div class="ptitle"><span id="pwhat"></span> · printed <span id="pdate"></span></div>
   <div class="bar">
     <div class="tabs" role="tablist">
       <button role="tab" id="t-el" aria-selected="true">Elegant</button>
@@ -116,7 +135,21 @@ td.cp .na{font-style:italic}
       <button role="tab" id="t-bo" aria-selected="false">Bonus scheme</button>
     </div>
     <input id="q" type="search" placeholder="Search product or ingredient" aria-label="Search product or ingredient">
-    <button type="button" class="tool" id="pr">Print / Save PDF</button>
+    <select id="pr" class="tool prsel" aria-label="Print or save the price list as PDF">
+      <option value="" selected>Print price list ▾</option>
+      <option value="pall">All groups</option>
+      <option value="el">Elegant Group</option>
+      <option value="exm">Excellent (Millennium)</option>
+      <option value="exs">Excellent &amp; Sellvis</option>
+    </select>
+    <select id="pb" class="tool prsel" aria-label="Print or save the bonus scheme as PDF">
+      <option value="" selected>Print bonus scheme ▾</option>
+      <option value="ball">All groups</option>
+      <option value="bel">Elegant Group</option>
+      <option value="bex">Excellent (Millennium)</option>
+      <option value="bexs">Excellent &amp; Sellvis</option>
+      <option value="bsv">Sellvis</option>
+    </select>
     <a class="tool alt" href="bonus.html">Claim calculator (SM/ASM login)</a>
   </div>
   <p class="note" id="pnote" hidden></p>
@@ -209,17 +242,18 @@ var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function fmt(v){return v==null?'<span class="na">—</span>':(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0})}
 
-var tab="el", query="", printing=false;
+var tab="el", query="", printing=false, pmode="", BMONTH="DECEMBER-2026";
 function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
+function rsf(v){return v==null?'<span class="na">—</span>':'Rs. '+fmt(v)}
 function priceTable(title,rows,cls){
   var f=rows.filter(match), h="";
   f.forEach(function(r){
     var c=(typeof r[5]==="string")?esc(r[5]):'<span class="na">pending</span>';
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n">'+fmt(r[2])+
-       '</td><td class="n'+(r[4]?' hl':'')+'">'+fmt(r[3])+'</td></tr>';
+    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n rs">'+rsf(r[2])+
+       '</td><td class="n rs'+(r[4]?' hl':'')+'">'+rsf(r[3])+'</td></tr>';
   });
   return '<section'+(cls?' class="'+cls+'"':'')+'><h2>'+esc(title)+'</h2><div class="scroll">'+(f.length?
-    '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Composition</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table>'
+    '<table class="pl"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Composition</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table>'
     :'<div class="empty">No product matches your search.</div>')+'</div></section>';
 }
 function exTables(first){return priceTable("Excellent Group (Millennium)",EXM,first)+priceTable("Sellvis (Fresh Pharma)",SF)+priceTable("Sellvis (Al Ain Neutro)",SA)}
@@ -227,21 +261,33 @@ function bonusList(title,rows,cls){
   var f=rows.filter(match), h="";
   f.forEach(function(r){
     var hl=r[6]?' hl':'';
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+r[2]+'</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td><td class="n after'+hl+'">'+r[5]+'</td></tr>';
+    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n rs">Rs. '+fmt(r[2])+'</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td><td class="n rs after'+hl+'">Rs. '+fmt(r[5])+'</td></tr>';
   });
   if(!f.length)return query?"":"";
-  return '<section'+(cls?' class="'+cls+'"':'')+'><h2>'+esc(title)+'</h2><div class="scroll"><table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
+  return '<section'+(cls?' class="'+cls+'"':'')+'><h2>'+esc(title)+'</h2><div class="scroll"><table class="bl"><colgroup><col class="b1"><col class="b2"><col class="b3"><col class="b4"><col class="b5"><col class="b6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
 }
+function bonusNote(){return '<div class="bnote">A.O.A Dear Distributors, Managers &amp; SPOs<br>Company has announce Bonus schemes on mentioned products above to further enhance your Sale of month <b class="mon">'+esc(BMONTH)+'</b>.<br>Regards<br><b>Chaudhry Mushtaq Ahmad. (SM)</b></div>'}
 function bonusAll(cls){
-  var h=bonusList("Bonus scheme · Elegant Group",BE,cls)+bonusList("Bonus scheme · Excellent Group (Millennium)",BX)+bonusList("Bonus scheme · Excellent Group (Sellvis)",BS);
+  var h=bonusList("Elegant Group",BE,cls)+bonusList("Excellent Group (Millennium)",BX)+bonusList("Excellent Group (Sellvis)",BS);
   return h||'<section><div class="scroll"><div class="empty">No product matches your search.</div></div></section>';
 }
 function render(){
   var lg=$("legend"), m=$("main");
-  if(printing){ m.innerHTML=priceTable("Elegant Group",EL)+exTables("newpage")+bonusAll("newpage"); return; }
+  if(printing){
+    m.innerHTML=pmode==="el"?priceTable("Elegant Group",EL)
+      :pmode==="exm"?priceTable("Excellent Group (Millennium)",EXM)
+      :pmode==="exs"?exTables()
+      :pmode==="ball"?bonusAll()+bonusNote()
+      :pmode==="bel"?bonusList("Elegant Group",BE)+bonusNote()
+      :pmode==="bex"?bonusList("Excellent Group (Millennium)",BX)+bonusNote()
+      :pmode==="bexs"?bonusList("Excellent Group (Millennium)",BX)+bonusList("Excellent Group (Sellvis)",BS)+bonusNote()
+      :pmode==="bsv"?bonusList("Excellent Group (Sellvis)",BS)+bonusNote()
+      :priceTable("Elegant Group",EL)+exTables();
+    return;
+  }
   if(tab==="bo"){
     lg.innerHTML='<span><span class="chip">Yellow</span> changed this month</span><span>Bonus slabs below 10+1 are special bonuses for stock clearance</span><span>After bonus is a rough guide only</span>';
-    m.innerHTML=bonusAll(); return;
+    m.innerHTML=bonusAll()+bonusNote(); return;
   }
   if(tab==="el"){
     lg.innerHTML='<span><span class="chip">Yellow</span> rate changed this month</span><span><span class="na">—</span> not available yet</span><span>DP is commonly called TP</span>';
@@ -252,23 +298,33 @@ function render(){
   }
 }
 function setTab(t){
-  tab=t;
+  afterPrint(); tab=t;
   [["el","t-el"],["ex","t-ex"],["bo","t-bo"]].forEach(function(x){$(x[1]).setAttribute("aria-selected",x[0]===t?"true":"false")});
   render();
 }
-// printing always gives the complete list (both groups, search ignored)
-var saved="";
-function beforePrint(){ if(printing)return; printing=true; saved=query; query=""; $("pdate").textContent=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}); render(); }
-function afterPrint(){ if(!printing)return; printing=false; query=saved; render(); }
+// print: two dropdowns, one for price lists and one for the bonus scheme; Ctrl+P prints what the open tab shows
+var saved="", PW={pall:"Elegant, Excellent and Sellvis price lists with compositions",el:"Elegant Group price list with compositions",exm:"Excellent Group (Millennium) price list with compositions",exs:"Excellent & Sellvis Group price list with compositions",ball:"Bonus scheme · Elegant, Excellent and Sellvis",bel:"Bonus scheme · Elegant Group",bex:"Bonus scheme · Excellent Group (Millennium)",bexs:"Bonus scheme · Excellent & Sellvis",bsv:"Bonus scheme · Sellvis"};
+var H1=$("h1").textContent;
+function beforePrint(){
+  if(printing)return;
+  if(!pmode)pmode=tab==="bo"?"ball":"pall";
+  printing=true; saved=query; query="";
+  $("h1").textContent=pmode.charAt(0)==="b"&&pmode!=="bo"?"November 2026 Bonus Scheme":"November 2026 Price Lists";
+  $("pwhat").textContent=PW[pmode];
+  $("pdate").textContent=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  render();
+}
+function afterPrint(){ if(!printing)return; printing=false; pmode=""; query=saved; $("h1").textContent=H1; render(); }
 window.addEventListener("beforeprint",beforePrint);
 window.addEventListener("afterprint",afterPrint);
-$("pr").onclick=function(){
-  beforePrint();
-  var n=$("pnote");
+function pick(){
+  var v=this.value; this.value=""; if(!v)return;
+  afterPrint(); pmode=v; beforePrint();
   try{ window.print(); }catch(e){}
-  setTimeout(afterPrint,500);
-  if(window.self!==window.top){ n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and press Print / Save PDF there; choose "Save as PDF" as the printer to export.'; }
-};
+  if(window.self!==window.top){ var n=$("pnote"); n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and print from there; choose "Save as PDF" as the printer to export.'; }
+}
+$("pr").addEventListener("change",pick);
+$("pb").addEventListener("change",pick);
 $("t-el").onclick=function(){setTab("el")};
 $("t-ex").onclick=function(){setTab("ex")};
 $("t-bo").onclick=function(){setTab("bo")};
