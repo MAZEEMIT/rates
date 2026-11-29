@@ -1,27 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nov 2026 Price Lists and Bonus</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: sticky header with tabs and search, then one dense table per group; bonus tab ends with a claim checker. */
 :root{
   --bg:#f6f8fa; --surface:#ffffff; --fg:#14202b; --muted:#5b6b79; --line:#dbe3ea;
   --accent:#0a7fb8; --head:#00AFEF; --head-fg:#ffffff; --hl:#fff3a3; --hl-fg:#4a3b00;
-  --na:#97a4af; --good:#15803d;
+  --na:#97a4af; --good:#15803d; --new:#dcfce7; --new-fg:#14532d;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1820; --surface:#16222c; --fg:#e6edf3; --muted:#93a3b1; --line:#27384a;
   --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#5c4f10; --hl-fg:#ffe98a;
-  --na:#6b7c8a; --good:#4ade80; color-scheme:dark}}
+  --na:#6b7c8a; --good:#4ade80; --new:#14532d; --new-fg:#bbf7d0; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f1820; --surface:#16222c; --fg:#e6edf3; --muted:#93a3b1; --line:#27384a;
   --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#5c4f10; --hl-fg:#ffe98a;
-  --na:#6b7c8a; --good:#4ade80; color-scheme:dark}
+  --na:#6b7c8a; --good:#4ade80; --new:#14532d; --new-fg:#bbf7d0; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;
   padding-block:0 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
-.wrap{max-width:980px;margin:0 auto}
+.wrap{max-width:1240px;margin:0 auto}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line)}
 .brand{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
 h1{font-size:20px;margin:2px 0 10px;font-weight:700;text-wrap:balance}
@@ -33,6 +36,7 @@ h1{font-size:20px;margin:2px 0 10px;font-weight:700;text-wrap:balance}
 #q{flex:1 1 180px;min-width:0;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:12.5px;margin:12px 0 4px}
 .chip{display:inline-block;padding:0 6px;border-radius:3px;background:var(--hl);color:var(--hl-fg);font-weight:600}
+.chip.new{background:var(--new);color:var(--new-fg)}
 section{margin-top:22px}
 h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;color:var(--muted);font-weight:700}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -42,12 +46,26 @@ td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right}
 td.sr{color:var(--muted);width:1%}
 .name{font-weight:600}
+.comp{font-weight:400;font-size:12px;margin-top:3px;padding:2px 6px;border-radius:3px;background:var(--new);color:var(--new-fg);display:inline-block;max-width:52ch}
 .na{color:var(--na)}
 td.hl{background:var(--hl);color:var(--hl-fg);font-weight:700}
 .after{font-weight:600}
 .empty{padding:16px;color:var(--muted)}
 .note{color:var(--muted);font-size:12.5px;margin-top:10px;max-width:70ch}
-.calc{margin-top:26px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px}
+.clear{font:inherit;font-weight:600;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);cursor:pointer;width:100%}
+.clear:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+td.in{padding:4px 6px}
+table.claim td,table.claim th{white-space:nowrap}
+table.claim td.r{white-space:normal}
+td.in input{width:72px;text-align:right;padding:5px 6px}
+td.b,.b{font-weight:700}
+td.r{text-align:right;color:var(--muted);font-weight:600}
+tfoot td{background:var(--bg)}
+tr.net td{font-size:15px;color:var(--fg)}
+.btns{display:flex;gap:8px;align-items:flex-end}
+.out .tot{border-top-color:var(--accent)}
+.out .tot b{color:var(--accent)}
+.calc{margin-top:16px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px}
 .calc h2{margin-bottom:10px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
@@ -60,7 +78,7 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bad{color:#ff8a80}}
 :root[data-theme="dark"] .bad{color:#ff8a80}
 [hidden]{display:none!important}
-</style>
+</style></head><body>
 
 <div class="wrap">
 <header>
@@ -72,7 +90,7 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
       <button role="tab" id="t-ex" aria-selected="false">Excellent &amp; Sellvis</button>
       <button role="tab" id="t-bo" aria-selected="false">Bonus scheme</button>
     </div>
-    <input id="q" type="search" placeholder="Search product" aria-label="Search product">
+    <input id="q" type="search" placeholder="Search product or ingredient" aria-label="Search product or ingredient">
   </div>
 </header>
 
@@ -81,7 +99,7 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
 </div>
 
 <script>
-// price rows: [name, pack, MRP, DP(TP), changedFlag]
+// price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 var EL=[
 ["BEON VIZTAT DROP","30 ml",265,155],["BEON VIZTAT DROP","10 ml",null,110],
 ["DEVAAS-D LIQUID (one shot)","25 ml",433,190],["DEVAAS-D DROPS (kids)","10 ml",352,150],["DEVAAS-D (yellow cap)","25 ml",433,160],
@@ -132,9 +150,12 @@ var SF=[
 ["CALCIUM-C SACHET","10's",220,90],["PRACRAN SACHET","10's",440,150],["KALIFER-D SYP","120 ml",290,105],
 ["FESH-DAY D3 DROPS","10 ml",330,98],["GINOFESH SYP","240 ml",775,225],["CHIROTOL-F SACHET","10's",1050,295]
 ];
+var PAIN="WINTER GREEN OIL (USP), PEPPERMINT OIL (USP), TURPENTINE OIL (USP), EUCALYPTUS OIL (USP), CAMPHOR (BP)";
 var SA=[
-["SOGEL MOUTH GEL TUBE","20 mg",185,95],["ORA OIL","10 ml",198,110],["XONLY PAIN OIL","1's",1650,595],
-["PANELGESIC CREAM","30 gm",250,125],["NET MOSQUITO REPELLENT CREAM","1's",340,200]
+["SOGEL MOUTH GEL TUBE","20 mg",185,95],["ORA OIL","10 ml",198,110],
+["XONLY PAIN OIL","1's",1650,595,0,PAIN],
+["PANELGESIC CREAM","30 gm",250,125,0,PAIN],
+["NET MOSQUITO REPELLENT CREAM","1's",340,200,0,"TEA TREE OIL (USP), CLOVE OIL (USP), LEMON OIL (USP)"]
 ];
 // bonus rows: [name, pack, TP, N, M, after-bonus, changedFlag]
 var BE=[
@@ -158,33 +179,68 @@ var tab="el", query="";
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function fmt(v){return v==null?'<span class="na">—</span>':(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0})}
-function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1}
+function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
 
 function priceTable(title,rows){
   var f=rows.filter(match), h="";
-  f.forEach(function(r,i){
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+fmt(r[2])+
+  f.forEach(function(r){
+    var comp=(typeof r[5]==="string")?'<br><span class="comp">'+esc(r[5])+'</span>':'';
+    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+comp+'</td><td>'+esc(r[1])+'</td><td class="n">'+fmt(r[2])+
        '</td><td class="n'+(r[4]?' hl':'')+'">'+fmt(r[3])+'</td></tr>';
   });
   return '<section><h2>'+esc(title)+'</h2><div class="scroll">'+(f.length?
     '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table>'
     :'<div class="empty">No product matches your search.</div>')+'</div></section>';
 }
-function bonusTable(title,rows,start){
-  var f=rows.filter(match), h="";
-  f.forEach(function(r){
-    h+='<tr><td class="sr">'+(start+rows.indexOf(r))+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+r[2]+
-       '</td><td class="n'+(r[6]?' hl':'')+'">'+r[3]+' + '+r[4]+'</td><td class="n after'+(r[6]?' hl':'')+'">'+r[5]+'</td></tr>';
-  });
-  return '<section><h2>'+esc(title)+'</h2><div class="scroll">'+(f.length?
-    '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table>'
-    :'<div class="empty">No product matches your search.</div>')+'</div></section>';
-}
+// bonus claim check filter state: "all" means not used
+var fg="all", fb="all", fp="all";
+var Q={}; // entered quantities, kept across filters: Q[k]={s:sold,c:claimed}
 var GL={el:"Elegant",ex:"Excellent (Millennium)",sv:"Excellent (Sellvis)"};
+var DISC={el:12,ex:12,sv:10};
 var ALLB=[];
 BE.forEach(function(r){ALLB.push({r:r,g:"el"})});
 BX.forEach(function(r){ALLB.push({r:r,g:"ex"})});
 BS.forEach(function(r){ALLB.push({r:r,g:"sv"})});
+var OFF={el:0,ex:BE.length,sv:BE.length+BX.length};
+function filterOn(){return fg!=="all"||fb!=="all"||fp!=="all"}
+function bmatch(k){
+  var o=ALLB[k], r=o.r;
+  if(!match(r))return false;
+  if(fg!=="all"&&o.g!==fg)return false;
+  if(fb!=="all"&&r[3]+"+"+r[4]!==fb)return false;
+  if(fp!=="all"&&String(k)!==fp)return false;
+  return true;
+}
+function rs(v){return "Rs "+(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+// one product's claim: valid units = floor(sold / N) x M
+function line(k){
+  var q=Q[k]; if(!q||(q.s===""&&q.c===""))return null;
+  var r=ALLB[k].r, s=+q.s||0, c=+q.c||0;
+  var max=Math.floor(s/r[3])*r[4], ok=Math.min(c,max), ex=c-ok;
+  return {s:s,c:c,max:max,ok:ok,ex:ex,cv:c*r[2],xv:ex*r[2],av:ok*r[2]};
+}
+function bonusTable(title,rows,g){
+  var claim=filterOn(), h="", n=0;
+  rows.forEach(function(r,i){
+    var k=OFF[g]+i; if(!bmatch(k))return; n++;
+    var hl=r[6]?' hl':'';
+    h+='<tr><td class="sr">'+(k+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n">'+r[2]+
+       '</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td>';
+    if(!claim){ h+='<td class="n after'+hl+'">'+r[5]+'</td></tr>'; return; }
+    var q=Q[k]||{s:"",c:""};
+    h+='<td class="in"><input type="number" min="0" inputmode="numeric" data-k="'+k+'" data-f="s" value="'+q.s+'" aria-label="Quantity sold, '+esc(r[0])+'"></td>'+
+       '<td class="in"><input type="number" min="0" inputmode="numeric" data-k="'+k+'" data-f="c" value="'+q.c+'" aria-label="Bonus units claimed, '+esc(r[0])+'"></td>'+
+       '<td class="n" id="mx'+k+'"></td><td class="n" id="ex'+k+'"></td><td class="n" id="cv'+k+'"></td><td class="n" id="xv'+k+'"></td><td class="n b" id="av'+k+'"></td></tr>';
+  });
+  if(!n) return (claim||query)?"":"";
+  var head='<th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th>'+
+    (claim?'<th class="n">Qty sold</th><th class="n">Bonus claimed</th><th class="n">Max valid</th><th class="n">Rejected units</th><th class="n">Claim value</th><th class="n">Rejected value</th><th class="n">Accepted value</th>'
+          :'<th class="n">After bonus</th>');
+  var foot=claim?'<tfoot><tr><td colspan="9" class="r">'+esc(title)+' subtotal</td><td class="n" id="gcv-'+g+'"></td><td class="n" id="gxv-'+g+'"></td><td class="n b" id="gav-'+g+'"></td></tr>'+
+    '<tr><td colspan="11" class="r">Less '+DISC[g]+'% DP discount</td><td class="n" id="gds-'+g+'"></td></tr>'+
+    '<tr class="net"><td colspan="11" class="r">Net bonus claim, '+esc(title)+'</td><td class="n b" id="gnt-'+g+'"></td></tr></tfoot>':'';
+  return '<section><h2>'+esc(title)+'</h2><div class="scroll"><table class="'+(claim?'claim':'')+'"><thead><tr>'+head+'</tr></thead><tbody>'+h+'</tbody>'+foot+'</table></div></section>';
+}
 function schemes(){
   var s=[];
   ALLB.forEach(function(o){var k=o.r[3]+"+"+o.r[4];if(s.indexOf(k)<0)s.push(k)});
@@ -198,39 +254,77 @@ function calc(){
    '<label>Group<select id="c-g">'+g+'</select></label>'+
    '<label>Bonus scheme<select id="c-b">'+b+'</select></label>'+
    '<label>Product<select id="c-p"></select></label>'+
-   '<label>Quantity sold<input id="c-s" type="number" min="0" inputmode="numeric" value="272"></label>'+
-   '<label>Bonus units claimed<input id="c-c" type="number" min="0" inputmode="numeric" value="27"></label></div>'+
-   '<p class="note" id="c-n"></p><div class="out" id="c-o"></div>'+
-   '<p class="note">Maximum valid bonus units = sold quantity ÷ N, rounded down. Excess units are valued at TP and removed from the claim, then the 12% DP discount is deducted. Add up the products from the rows; never use the SSR total cell.</p></div>';
+   '<div class="btns"><button type="button" id="c-x" class="clear">Clear filter</button><button type="button" id="c-z" class="clear">Clear qty</button></div></div>'+
+   '<p class="note" id="c-n"></p>'+
+   '<p class="note">Apply any filter to enter quantities against each product. Max valid bonus = (sold ÷ N, rounded down) × M. Units claimed above that are rejected and valued at TP. The DP discount is then deducted: 12% for Elegant and Excellent, 10% for Sellvis. Quantities stay when you change the filter; the summary counts every product you have filled in.</p></div>';
 }
 function fillProducts(){
-  var g=$("c-g").value,b=$("c-b").value,h="",n=0;
+  fg=$("c-g").value; fb=$("c-b").value;
+  var h='<option value="all">All products</option>',n=0,keep=false;
   ALLB.forEach(function(o,i){
-    if((g==="all"||o.g===g)&&(b==="all"||o.r[3]+"+"+o.r[4]===b)){
+    if((fg==="all"||o.g===fg)&&(fb==="all"||o.r[3]+"+"+o.r[4]===fb)){
       n++;h+='<option value="'+i+'">'+esc(o.r[0])+' '+esc(o.r[1])+' · '+o.r[3]+'+'+o.r[4]+'</option>';
+      if(String(i)===fp)keep=true;
     }
   });
-  $("c-p").innerHTML=h||'<option value="">No product with this bonus</option>';
-  $("c-n").textContent=n+(n===1?" product":" products")+" to choose from";
-  runCalc();
+  if(!keep)fp="all";
+  $("c-p").innerHTML=n?h:'<option value="all">No product with this bonus</option>';
+  $("c-p").value=fp;
+  $("c-n").textContent=filterOn()?(n+(n===1?" product matches":" products match")+" the filter"):"No filter applied: showing the full bonus list.";
+  renderBT();
 }
-function runCalc(){
-  var o=ALLB[+$("c-p").value];
-  if(!o||$("c-p").value===""){$("c-o").innerHTML="";return}
-  var r=o.r, s=+$("c-s").value||0, c=+$("c-c").value||0;
-  var max=Math.floor(s/r[3]), ok=Math.min(c,max), ex=c-ok;
-  var claim=c*r[2], exv=ex*r[2], net=(claim-exv)*0.88;
-  var rs=function(v){return "Rs "+(Math.round(v*100)/100).toLocaleString("en-US")};
-  $("c-o").innerHTML=
-   '<div><span>TP</span><b>'+r[2]+'</b></div>'+
-   '<div><span>Max valid bonus units</span><b>'+max+'</b></div>'+
-   '<div><span>Excess units</span><b class="'+(ex?'bad':'')+'">'+ex+'</b></div>'+
-   '<div><span>Claim value at TP</span><b>'+rs(claim)+'</b></div>'+
-   '<div><span>Excess value</span><b>'+rs(exv)+'</b></div>'+
-   '<div><span>Payable after 12% DP discount</span><b>'+rs(net)+'</b></div>';
+function pickProduct(){fp=$("c-p").value; renderBT()}
+function clearFilter(){fg=fb=fp="all"; $("c-g").value="all"; $("c-b").value="all"; fillProducts()}
+function clearQty(){Q={}; renderBT()}
+function setText(id,v){var e=$(id); if(e)e.innerHTML=v}
+function update(){
+  var G={el:{cv:0,xv:0,av:0},ex:{cv:0,xv:0,av:0},sv:{cv:0,xv:0,av:0}};
+  var S={p:0,pr:0,uc:0,ua:0,ux:0,cv:0,xv:0,av:0,ds:0,rej:[]};
+  ALLB.forEach(function(o,k){
+    var L=line(k);
+    if(L){
+      G[o.g].cv+=L.cv; G[o.g].xv+=L.xv; G[o.g].av+=L.av;
+      if(L.c>0){S.p++; S.uc+=L.c; S.ua+=L.ok; S.ux+=L.ex}
+      if(L.ex>0){S.pr++; S.rej.push(esc(o.r[0])+' '+esc(o.r[1])+': '+L.ex+' of '+L.c+' rejected (max '+L.max+')')}
+    }
+    setText("mx"+k,L?L.max:"");
+    setText("ex"+k,L?'<span class="'+(L.ex?'bad':'')+'">'+L.ex+'</span>':"");
+    setText("cv"+k,L?rs(L.cv):""); setText("xv"+k,L?(L.xv?'<span class="bad">'+rs(L.xv)+'</span>':rs(0)):""); setText("av"+k,L?rs(L.av):"");
+  });
+  Object.keys(G).forEach(function(g){
+    var d=G[g].av*DISC[g]/100;
+    S.cv+=G[g].cv; S.xv+=G[g].xv; S.av+=G[g].av; S.ds+=d;
+    setText("gcv-"+g,rs(G[g].cv)); setText("gxv-"+g,rs(G[g].xv)); setText("gav-"+g,rs(G[g].av));
+    setText("gds-"+g,"− "+rs(d)); setText("gnt-"+g,rs(G[g].av-d));
+  });
+  var sm=$("sum"); if(!sm)return;
+  if(!filterOn()){sm.innerHTML="";return}
+  if(!S.p&&!S.cv){sm.innerHTML='<div class="calc"><h2>Claim summary</h2><p class="note">Enter quantity sold and bonus units claimed against the products to see the summary.</p></div>';return}
+  var net=S.av-S.ds;
+  sm.innerHTML='<div class="calc"><h2>Claim summary</h2><div class="out">'+
+   '<div><span>Products claimed</span><b>'+S.p+'</b></div>'+
+   '<div><span>Products with rejections</span><b class="'+(S.pr?'bad':'')+'">'+S.pr+'</b></div>'+
+   '<div><span>Bonus units claimed</span><b>'+S.uc+'</b></div>'+
+   '<div><span>Units accepted</span><b>'+S.ua+'</b></div>'+
+   '<div><span>Units rejected</span><b class="'+(S.ux?'bad':'')+'">'+S.ux+'</b></div>'+
+   '<div><span>Total claim value</span><b>'+rs(S.cv)+'</b></div>'+
+   '<div><span>Rejected value</span><b class="'+(S.xv?'bad':'')+'">'+rs(S.xv)+'</b></div>'+
+   '<div><span>Accepted value</span><b>'+rs(S.av)+'</b></div>'+
+   '<div><span>Less DP discount</span><b>'+rs(S.ds)+'</b></div>'+
+   '<div class="tot"><span>Final bonus claim</span><b>'+rs(net)+'</b></div></div>'+
+   (S.rej.length?'<p class="note"><b>Rejected:</b> '+S.rej.join('; ')+'.</p>':'<p class="note">No units rejected.</p>')+
+   '<p class="note">Discount: 12% on Elegant and Excellent accepted value, 10% on Sellvis.</p></div>';
 }
 function renderBT(){
-  $("bt").innerHTML=bonusTable("Elegant Group",BE,1)+bonusTable("Excellent Group (Millennium)",BX,BE.length+1)+bonusTable("Excellent Group (Sellvis)",BS,BE.length+BX.length+1);
+  var h=bonusTable("Elegant Group",BE,"el")+bonusTable("Excellent Group (Millennium)",BX,"ex")+bonusTable("Excellent Group (Sellvis)",BS,"sv");
+  $("bt").innerHTML=(h||'<section><div class="scroll"><div class="empty">No product matches the filter.</div></div></section>')+'<div id="sum"></div>';
+  update();
+}
+function onQty(e){
+  var t=e.target; if(!t.dataset||t.dataset.k===undefined)return;
+  var k=t.dataset.k, v=t.value===""?"":Math.max(0,Math.floor(+t.value||0));
+  Q[k]=Q[k]||{s:"",c:""}; Q[k][t.dataset.f]=v===""?"":String(v);
+  update();
 }
 function render(){
   var lg=$("legend"), m=$("main");
@@ -238,15 +332,18 @@ function render(){
     lg.innerHTML='<span><span class="chip">Yellow</span> rate changed this month</span><span><span class="na">—</span> not available yet</span><span>DP is commonly called TP</span>';
     m.innerHTML=priceTable("Elegant Group",EL);
   }else if(tab==="ex"){
-    lg.innerHTML='<span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span>DP is commonly called TP</span>';
+    lg.innerHTML='<span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span><span class="chip new">Green</span> composition added 29-Nov-2026</span><span>DP is commonly called TP</span>';
     m.innerHTML=priceTable("Excellent Group (Millennium)",EXM)+priceTable("Sellvis (Fresh Pharma)",SF)+priceTable("Sellvis (Al Ain Neutro)",SA);
   }else{
     lg.innerHTML='<span><span class="chip">Yellow</span> changed this month</span><span>Bonus slabs below 10+1 are special bonuses for stock clearance</span>';
-    m.innerHTML='<div id="bt"></div>'+calc();
-    renderBT();
+    m.innerHTML=calc()+'<div id="bt"></div>';
+    $("c-g").value=fg; $("c-b").value=fb;
     $("c-g").addEventListener("change",fillProducts);
     $("c-b").addEventListener("change",fillProducts);
-    ["c-p","c-s","c-c"].forEach(function(id){$(id).addEventListener("input",runCalc)});
+    $("c-p").addEventListener("change",pickProduct);
+    $("c-x").addEventListener("click",clearFilter);
+    $("c-z").addEventListener("click",clearQty);
+    $("bt").addEventListener("input",onQty);
     fillProducts();
   }
 }
@@ -264,3 +361,4 @@ $("q").addEventListener("input",function(e){
 });
 render();
 </script>
+</body></html>
