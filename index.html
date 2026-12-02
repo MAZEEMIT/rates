@@ -95,7 +95,7 @@ td.cp .na{font-style:italic}
 .pdd{position:relative;flex:0 0 auto}
 .pmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;min-width:240px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px}
 .pmenu[hidden]{display:none}
-#pdd-b .pmenu{left:auto;right:0}
+#pdd .pmenu{position:fixed;left:8px;right:auto;top:0}
 @media (max-width:520px){.pmenu{max-width:calc(100vw - 32px)}}
 .pmenu label{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--fg);text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;font-weight:600;white-space:nowrap}
 .pmenu label:hover{background:var(--bg)}
@@ -106,7 +106,7 @@ td.cp .na{font-style:italic}
 .ghd,.pn{display:none}
 .gl{height:26px;width:auto;vertical-align:middle;margin-right:8px;border-radius:4px;background:#fff}
 section+section{margin-top:18px}
-@page{size:A4 portrait;margin:0.25in}
+@page{size:210mm 297mm;margin:6.35mm}
 .prsel{width:auto;flex:0 0 auto;font-weight:600;color:#fff;background:var(--accent);border-color:var(--accent);cursor:pointer}
 .prsel option{color:var(--fg);background:var(--surface)}
 @media print{
@@ -170,15 +170,7 @@ section+section{margin-top:18px}
       <button role="tab" id="t-bo" aria-selected="false">Bonus scheme</button>
     </div>
     <input id="q" type="search" placeholder="Search product or ingredient" aria-label="Search product or ingredient">
-    <div class="pdd" id="pdd-p"><button type="button" class="tool prsel" aria-haspopup="true" aria-expanded="false">Print price list ▾</button>
-      <div class="pmenu" hidden>
-        <label><input type="checkbox" data-g="el"> Elegant</label>
-        <label><input type="checkbox" data-g="ex"> Excellent</label>
-        <label><input type="checkbox" data-g="sv"> Sellvis HealthCare</label>
-        <label class="all"><input type="checkbox" data-all="1"> All groups</label>
-        <button type="button" class="tool go" disabled>Print selected</button>
-      </div></div>
-    <div class="pdd" id="pdd-b"><button type="button" class="tool prsel" aria-haspopup="true" aria-expanded="false">Print bonus scheme ▾</button>
+    <div class="pdd" id="pdd"><button type="button" class="tool prsel" aria-haspopup="true" aria-expanded="false">Print price list ▾</button>
       <div class="pmenu" hidden>
         <label><input type="checkbox" data-g="el"> Elegant</label>
         <label><input type="checkbox" data-g="ex"> Excellent</label>
@@ -212,8 +204,8 @@ var EL=[
 ["COFMAXYL DROPS", "30 ml", 153.3, 70, 0, "Licorice / Black Pepper Extract, Thyme & Anise Oil"],
 ["FINAGO SYP", "120 ml", 235.06, 90, 0, "Ivy Leaf, Licorice & Thyme Extract"],
 ["FINAGO DROP", "30 ml", 163.52, 75, 0, "Ivy Leaf, Licorice & Thyme Extract"],
-["PRALAX SYP", "120 ml", 235.06, 98, 1, "Prune Juice and Senna Leaf Extract"],
-["PRALAX SYP (kids)", "60 ml", 158.34, 70, 0, "Prune Juice and Senna Leaf Extract"],
+["PROWL SYP", "120 ml", 235.06, 98, 1, "Prune Juice and Senna Leaf Extract"],
+["PROWL SYP (kids)", "60 ml", 158.34, 70, 0, "Prune Juice and Senna Leaf Extract"],
 ["COLEEZ DROPS", "30 ml", 143.08, 78, 0, "Foeniculum vulgare, Mentha piperita, Carum carvi & Ginger Ext"],
 ["PROLAC VANILLA", "1's", 792.05, 325, 0, "Nutrivigor complete balanced milk powder"],
 ["PROLAC CHOCO", "1's", 802.27, 340, 0, "Nutrivigor complete balanced milk powder"],
@@ -236,16 +228,16 @@ var EL=[
 ["BIONZO SACHETS", "10's", 265.72, 130, 0, "Cranberry, Ginger powdered Extract & Vitamin C"],
 ["QD 10 TAB", "10's", 572, 240, 0, "CO-ENZYME Q10 50MG"],
 ["INTRA-C SACHET ORANGE", "10's", null, null, 0, "Calcium with Vitamin C + Vitamin K2"],
-["INTRA-C EFFERVESCENT ORANGE", "10's", 470, null, 1, "Calcium with Vitamin C + Vitamin K2"],
+["INTRA-C EFFERVESCENT ORANGE", "10's", 470, 220, 0, "Calcium with Vitamin C + Vitamin K2"],
 ["LIGOWEL ALU", "10's", 470.12, 190, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
 ["LIGOWEL JAR", "30's", 1400.14, 495, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
 ["REFOLIC SACHET", "10's", 1175.3, 330, 1, "Myo-Inositol + L-Methyl Folate"],
 ["FEPREG ALU", "20's", 694.96, 270, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
 ["FEPREG JAR", "30's", 1250, 450, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
-["MIDIFOL SYP", "120 ml", 295, 120, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MIDIFOL DROPS", "30 ml", 199.29, 85, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MIDIFOL SYP", "60 ml", 220, 80, 1, null],
-["MIDIFOL ALU", "20's", 546.77, 172, 0, "IRON + FOLIC ACID + VITAMIN B12"],
+["MSDIFOL SYP", "120 ml", 295, 120, 0, "IRON + FOLIC ACID + VITAMIN B12"],
+["MSDIFOL DROPS", "30 ml", 199.29, 85, 0, "IRON + FOLIC ACID + VITAMIN B12"],
+["MSDIFOL SYP", "60 ml", 220, 80, 1, "IRON + FOLIC ACID + VITAMIN B12"],
+["MSDIFOL ALU", "20's", 546.77, 172, 0, "IRON + FOLIC ACID + VITAMIN B12"],
 ["OPTHOVIT SYP", "120 ml", 235.06, 110, 0, "MULTIVITAMINS + MINERALS for AMD & eye health"],
 ["OPTHOVIT ALU", "20's", 480.34, 190, 1, "MULTIVITAMINS + MINERALS for AMD & eye health"],
 ["TOOT SIAH SYP", "120 ml", 201.33, 90, 0, "Black Mulberry & Mulathi Extract"],
@@ -409,9 +401,11 @@ function render(){
     :'<span><span class="chip">Yellow</span> rate changed this month</span><span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span>DP is commonly called TP</span>';
   m.innerHTML=groupsHtml([tab],"p");
 }
+function syncPrintBtn(){var b=$("pdd").querySelector(".prsel"); b.firstChild.nodeValue=(tab==="bo"?"Print bonus scheme":"Print price list")+" \u25be";}
 function setTab(t){
   afterPrint(); tab=t;
   [["el","t-el"],["ex","t-ex"],["sv","t-sv"],["bo","t-bo"]].forEach(function(x){$(x[1]).setAttribute("aria-selected",x[0]===t?"true":"false")});
+  syncPrintBtn(); closeMenus();
   render();
 }
 // printing: each selected group starts on its own page; Ctrl+P prints what the open tab shows
@@ -432,20 +426,22 @@ function doPrint(kind,sel){
   if(window.self!==window.top){ var n=$("pnote"); n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and print from there; choose "Save as PDF" as the printer to export.'; }
 }
 function closeMenus(except){[].slice.call(document.querySelectorAll(".pmenu")).forEach(function(p){if(p!==except){p.hidden=true;var b=p.parentNode.querySelector(".prsel");if(b)b.setAttribute("aria-expanded","false")}})}
-function setupMenu(id,kind){
+function placeMenu(btn,pm){var r=btn.getBoundingClientRect(), w=pm.offsetWidth, vw=document.documentElement.clientWidth; pm.style.top=(r.bottom+6)+"px"; pm.style.left=Math.max(8,Math.min(r.right-w,vw-w-8))+"px";}
+window.addEventListener("scroll",function(){closeMenus()},{passive:true});
+function setupMenu(id){
   var box=$(id), btn=box.querySelector(".prsel"), pm=box.querySelector(".pmenu"), go=pm.querySelector(".go"), all=pm.querySelector("input[data-all]");
   var cbs=[].slice.call(pm.querySelectorAll("input[data-g]"));
   function sync(){var n=cbs.filter(function(c){return c.checked}).length; all.checked=(n===cbs.length); go.disabled=!n; go.textContent=n?("Print "+n+" group"+(n>1?"s":"")):"Print selected"}
-  btn.addEventListener("click",function(e){e.stopPropagation(); var open=pm.hidden; closeMenus(pm); pm.hidden=!open; btn.setAttribute("aria-expanded",open?"true":"false")});
+  btn.addEventListener("click",function(e){e.stopPropagation(); var open=pm.hidden; closeMenus(pm); pm.hidden=!open; btn.setAttribute("aria-expanded",open?"true":"false"); if(open)placeMenu(btn,pm)});
   pm.addEventListener("click",function(e){e.stopPropagation()});
   all.addEventListener("change",function(){cbs.forEach(function(c){c.checked=all.checked}); sync()});
   cbs.forEach(function(c){c.addEventListener("change",sync)});
-  go.addEventListener("click",function(){var sel=ORDER.filter(function(g){return cbs.some(function(c){return c.dataset.g===g&&c.checked})}); if(!sel.length)return; pm.hidden=true; btn.setAttribute("aria-expanded","false"); doPrint(kind,sel)});
+  go.addEventListener("click",function(){var sel=ORDER.filter(function(g){return cbs.some(function(c){return c.dataset.g===g&&c.checked})}); if(!sel.length)return; pm.hidden=true; btn.setAttribute("aria-expanded","false"); doPrint(tab==="bo"?"b":"p",sel)});
   sync();
 }
 document.addEventListener("click",function(){closeMenus()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMenus()});
-setupMenu("pdd-p","p"); setupMenu("pdd-b","b");
+setupMenu("pdd"); syncPrintBtn();
 $("t-el").onclick=function(){setTab("el")};
 $("t-ex").onclick=function(){setTab("ex")};
 $("t-sv").onclick=function(){setTab("sv")};
