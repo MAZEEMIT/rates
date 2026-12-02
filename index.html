@@ -409,7 +409,7 @@ function setTab(t){
   render();
 }
 // printing: each selected group starts on its own page; Ctrl+P prints what the open tab shows
-var saved="";
+var saved="", PRE=[LB,LS].map(function(u){var i=new Image(); i.src=u; if(i.decode)i.decode().catch(function(){}); return i;});
 function beforePrint(){
   if(printing)return;
   if(!psel.length){pkind=tab==="bo"?"b":"p"; psel=tab==="bo"?ORDER.slice():[tab]}
@@ -422,7 +422,8 @@ window.addEventListener("beforeprint",beforePrint);
 window.addEventListener("afterprint",afterPrint);
 function doPrint(kind,sel){
   afterPrint(); pkind=kind; psel=sel; beforePrint();
-  try{ window.print(); }catch(e){}
+  var imgs=[].slice.call(document.querySelectorAll(".ghd img")), go=function(){ setTimeout(function(){ try{ window.print(); }catch(e){} },150) };
+  Promise.all(imgs.map(function(i){return i.decode?i.decode().catch(function(){}):Promise.resolve()})).then(go,go);
   if(window.self!==window.top){ var n=$("pnote"); n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and print from there; choose "Save as PDF" as the printer to export.'; }
 }
 function closeMenus(except){[].slice.call(document.querySelectorAll(".pmenu")).forEach(function(p){if(p!==except){p.hidden=true;var b=p.parentNode.querySelector(".prsel");if(b)b.setAttribute("aria-expanded","false")}})}
