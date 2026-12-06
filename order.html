@@ -64,7 +64,7 @@ pre{white-space:pre-wrap;background:#fffef5;border:1px solid #e3dfb0;padding:10p
 <label>One product<select id="one"></select></label><button class="alt" id="addone">Add</button></div>
 <p class="muted" style="margin:6px 0 0">Loaded groups keep all their products. Type a quantity (or use − / +). Only products with a quantity go in the message and the total.</p></div>
 <div id="warn" class="warn"></div>
-<label class="ck noprint"><input type="checkbox" id="hide"> Hide products with no quantity</label>
+<div class="row noprint" id="sbar" style="position:sticky;top:0;z-index:5;background:#fff;padding:6px 0;border-bottom:1px solid #ddd;align-items:center;gap:10px;flex-wrap:wrap"><input id="srch" type="search" placeholder="Search product, pack or what you wrote..." autocomplete="off" style="flex:1;min-width:200px"><button class="alt sm" id="srchx">Clear</button><label class="ck"><input type="checkbox" id="hide"> Hide products with no quantity</label><span class="muted" id="scnt"></span></div>
 <div style="overflow:auto"><table id="t"><thead><tr><th>#</th><th>As written</th><th>Product (matched)</th><th>Qty</th><th>Unit</th><th>Units/ctn</th><th class="n">DP</th><th class="n">Units</th><th class="n">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
 <div class="row noprint" style="margin-top:8px"><button class="alt" id="holdall">Hold all</button><button class="alt" id="relall">Release all</button><button class="alt" id="rmblank">Remove products with no quantity</button></div>
 </div>
@@ -174,10 +174,14 @@ function fm(v){return (Math.round(v*100)/100).toLocaleString("en-US",{minimumFra
 function qn(it){var v=parseFloat(it.n);return isNaN(v)?0:v}
 function unitsOf(it){var p=lookup(it.key);if(!p)return null;var q=qn(it);if(!q)return 0;if(!it.ctn)return q;var u=+CT[it.key];return u>0?u*q:null}
 function sortedIdx(){var ix=items.map(function(_,i){return i});ix.sort(function(a,b){var pa=lookup(items[a].key),pb=lookup(items[b].key),ga=pa?ORD.indexOf(pa.g):9,gb=pb?ORD.indexOf(pb.g):9;return ga-gb||a-b});return ix}
+function sqs(){return ($("srch").value||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()}
+function matchQ(it,p){var hay=((p?p.n+" "+p.p:"")+" "+(it.raw||"")).toLowerCase().replace(/[^a-z0-9 ]+/g," "),cond=hay.replace(/ /g,"");
+  return sqs().split(" ").every(function(w){return hay.indexOf(w)>-1||cond.indexOf(w)>-1})}
 function render(){
-  var tb=document.querySelector("#t tbody"),h="",last=null,hide=$("hide").checked;
+  var tb=document.querySelector("#t tbody"),h="",last=null,hide=$("hide").checked,sq=sqs(),shown=0;
   sortedIdx().forEach(function(i){var it=items[i],p=lookup(it.key),g=p?p.g:"?";
     if(hide&&!qn(it)&&!it.hold&&p)return;
+    if(sq&&!matchQ(it,p))return;shown++;
     if(g!==last){last=g;var all=items.filter(function(x){var pp=lookup(x.key);return (pp?pp.g:"?")===g});var held=all.length&&all.every(function(x){return x.hold});
       h+='<tr class="gh"><td colspan="8">'+(g==="?"?"Unmatched":GN[g])+' <span class="muted" style="color:#cfe6ef">('+all.length+' products)</span></td><td class="n" id="gs_'+g+'"></td><td><button class="'+(held?"rel":"hold")+'" data-g="'+g+'" data-f="ghold">'+(held?"Release group":"Hold group")+'</button></td></tr>'}
     h+='<tr id="r'+i+'" class="'+(it.hold?"held":it.review?"rev":"")+'"><td>'+(i+1)+'</td><td>'+(it.raw||it.read?(it.raw||"").replace(/</g,"&lt;")+(it.read?' <span class="muted">['+it.read+']</span>':""):"")+'</td><td><select data-i="'+i+'" data-f="key">'+opts(it.key)+'</select>'+(!p?'<div class="warn">Not in list - left out of the order</div>':p.disc?'<div class="warn">Discontinued - left out of the order</div>':'')+'</td>'+
@@ -185,7 +189,7 @@ function render(){
     '<td><select data-i="'+i+'" data-f="unit"><option value="0"'+(it.ctn?"":" selected")+'>pcs</option><option value="1"'+(it.ctn?" selected":"")+'>ctn</option></select></td>'+
     '<td>'+(it.ctn?'<input class="u" inputmode="numeric" data-i="'+i+'" data-f="ctn" value="'+(CT[it.key]||"")+'">':"")+'</td><td class="n" id="dp'+i+'"></td><td class="n" id="un'+i+'"></td><td class="n" id="am'+i+'"></td>'+
     '<td><button class="'+(it.hold?"rel":"hold")+'" data-i="'+i+'" data-f="hold">'+(it.hold?"Release":"Hold")+'</button> <button class="alt" data-i="'+i+'" data-f="del">✕</button></td></tr>'});
-  tb.innerHTML=h;recalc()}
+  tb.innerHTML=h;$("scnt").textContent=sq?shown+" of "+items.length+" shown":"";if(sq&&!shown)tb.innerHTML='<tr><td colspan="11" class="muted">No product matches "'+esc2($("srch").value)+'".</td></tr>';recalc()}
 function recalc(){
   var T={el:0,ex:0,sv:0},w=[],cnt=0,gsub={};
   items.forEach(function(it,i){var p=lookup(it.key),u=unitsOf(it),amt=null,q=qn(it);
@@ -309,6 +313,7 @@ $("addone").onclick=function(){var k=$("one").value;if(!k)return;if(!items.some(
 $("clr").onclick=function(){items=[];$("raw").value="";render()};
 function fillMon(){$("mon").innerHTML=MK.map(function(k,i){return '<option value="'+k+'">'+MD[k].label+(i===0?" (current)":i===1?" (previous rates)":"")+"</option>"}).join("");$("one").innerHTML=opts("")}
 $("mon").onchange=function(){mon=$("mon").value;$("one").innerHTML=opts("");items.forEach(function(it){if(!lookup(it.key))it.review=true});render()};
+$("srch").oninput=render;$("srchx").onclick=function(){$("srch").value="";render();$("srch").focus()};
 $("amt").onchange=recalc;$("hide").onchange=render;
 ["dn","dc","dm","dp","dg"].forEach(function(i){$(i).oninput=recalc});
 $("holdall").onclick=function(){items.forEach(function(x){x.hold=true});render()};
