@@ -156,6 +156,7 @@ section+section{margin-top:18px}
 }
 .mon{display:inline-flex;margin:0}.mon select{font:inherit;font-weight:600;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);width:auto}.mon .sr{position:absolute;left:-9999px}
 @media print{.mon{display:none!important}}
+.disc{display:inline-block;background:#b00020;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 5px;margin-left:4px;vertical-align:middle}tr.dcr td{color:#7a8590}
 </style></head><body><style>.amnav{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:#0b3d52;padding:6px 10px;font:600 13px Segoe UI,Arial,sans-serif}.amnav b{color:#fff;margin-right:10px}.amnav a,.amnav span{color:#cfe6ef;text-decoration:none;padding:5px 10px;border-radius:5px}.amnav a:hover{background:#14607f}.amnav a.on{background:#fff;color:#0b3d52}.amnav span{opacity:.5}@media print{.amnav{display:none!important}}</style><nav class="amnav"><b>A.M.S.A.L</b><a href="index.html" class="on">Price list & bonus scheme</a><a href="order.html">Gen Order</a><a href="bonus.html">Claim calculator (login)</a><a href="desk.html">SSR &amp; Vouchers (Desk)</a></nav>
 <div class="wrap">
 <header>
@@ -219,7 +220,7 @@ function priceTable(g,rows,showTitle){
   if(!f.length)return "";
   f.forEach(function(r){
     var c=(typeof r[5]==="string")?esc(r[5]):'<span class="na">pending</span>';
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n rs">'+rsf(r[2])+
+    h+='<tr'+(r[6]?' class="dcr"':'')+'><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+(r[6]?' <span class="disc">DISCONTINUED</span>':"")+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n rs">'+rsf(r[2])+
        '</td><td class="n rs'+(r[4]?' hl':'')+'">'+rsf(r[3])+'</td></tr>';
   });
   return '<section>'+(showTitle?h2(g,false):'')+'<div class="scroll"><table class="pl"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Composition</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';

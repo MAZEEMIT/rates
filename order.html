@@ -76,7 +76,7 @@ var mon=MK[0],CT=ls("ord_ctn",{}),items=[],DB=[];
 function loadDB(){var m=ls("ord_db",null);DB=m&&m.length?m:JSON.parse(JSON.stringify(AD.distributors));
   var d=ls("amsal_desk_db_v1",null);if(d&&d.dists)d.dists.forEach(function(x){if(!DB.some(function(y){return y.name.toLowerCase()===x.name.toLowerCase()}))DB.push({name:x.name.toUpperCase(),city:(x.city||"").toUpperCase(),mgr:"",tel:x.phone||"",group:/^excellent/i.test(x.group||"")?"ex":/^elegant/i.test(x.group||"")?"el":"",spo:(x.spos&&x.spos[0]&&x.spos[0].name)||""})})}
 function rowsOf(g){var d=MD[mon];return g==="el"?d.EL:g==="ex"?d.EXM:d.SF.concat(d.SA)}
-function list(){var o=[];["el","ex","sv"].forEach(function(g){rowsOf(g).forEach(function(r){o.push({g:g,n:r[0],p:r[1],dp:r[3],k:r[0]+"|"+r[1]})})});return o}
+function list(){var o=[];["el","ex","sv"].forEach(function(g){rowsOf(g).forEach(function(r){o.push({g:g,n:r[0],p:r[1],dp:r[3],disc:!!r[6],k:r[0]+"|"+r[1]})})});return o}
 function lookup(k){var r=null;list().forEach(function(x){if(x.k===k)r=x});return r}
 function lev1(a,b){if(Math.abs(a.length-b.length)>1)return false;var i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;if(a===b)return true;if(a.length===b.length)return a.slice(i+1)===b.slice(i+1);if(a.length>b.length)return a.slice(i+1)===b.slice(i);return b.slice(i+1)===a.slice(i)}
 function norm(s){return s.toLowerCase().replace(/o\.r\.s/g,"ors").replace(/aa/g,"a").replace(/\bvanila\b/g,"vanilla").replace(/\bchocolate\b/g,"choco").replace(/\boral liquid\b/g,"liquid").replace(/[^a-z0-9 ]/g," ").replace(/\bsyrup\b/g,"syp").replace(/\btablets?\b|\btabs?\b/g,"tab").replace(/\bsachets?\b|\bsch\b/g,"sch").replace(/(\d)\s*(ml|gm|mg|s)\b/g,"$1$2").replace(/\s+/g," ").trim()}
@@ -143,8 +143,8 @@ function newItem(raw,key,n,ctn,review){return {raw:raw,key:key,n:n==null?"":n,ct
 function addParsed(rows){var added=0;rows.forEach(function(r){var b=best(r.name),key=null,rev=true;if(b&&b.score>=.3){key=b.item.k;rev=!b.clear}
   if(key&&items.some(function(x){return x.key===key})){if(rev){key=null}else return}
   items.push(newItem(r.raw,key,r.q?r.q.n:null,r.q&&r.q.ctn,rev));added++});return added}
-function addGroups(gs){var n=0;gs.forEach(function(g){rowsOf(g).forEach(function(r){var k=r[0]+"|"+r[1];if(r[3]==null)return;if(!items.some(function(x){return x.key===k})){items.push(newItem("",k,null,false,false));n++}})});return n}
-function opts(sel){var h='<option value="">— pick product —</option>';["el","ex","sv"].forEach(function(g){h+='<optgroup label="'+GN[g]+'">';rowsOf(g).forEach(function(r){var k=r[0]+"|"+r[1];h+='<option value="'+k.replace(/"/g,"&quot;")+'"'+(k===sel?" selected":"")+'>'+r[0]+" "+r[1]+(r[3]==null?" (no rate)":"")+'</option>'});h+="</optgroup>"});return h}
+function addGroups(gs){var n=0;gs.forEach(function(g){rowsOf(g).forEach(function(r){var k=r[0]+"|"+r[1];if(r[3]==null||r[6])return;if(!items.some(function(x){return x.key===k})){items.push(newItem("",k,null,false,false));n++}})});return n}
+function opts(sel){var h='<option value="">— pick product —</option>';["el","ex","sv"].forEach(function(g){h+='<optgroup label="'+GN[g]+'">';rowsOf(g).forEach(function(r){var k=r[0]+"|"+r[1];h+='<option value="'+k.replace(/"/g,"&quot;")+'"'+(k===sel?" selected":"")+'>'+r[0]+" "+r[1]+(r[6]?" (DISCONTINUED - not orderable)":r[3]==null?" (no rate)":"")+'</option>'});h+="</optgroup>"});return h}
 function fm(v){return (Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0})}
 function qn(it){var v=parseFloat(it.n);return isNaN(v)?0:v}
 function unitsOf(it){var p=lookup(it.key);if(!p)return null;var q=qn(it);if(!q)return 0;if(!it.ctn)return q;var u=+CT[it.key];return u>0?u*q:null}
@@ -155,7 +155,7 @@ function render(){
     if(hide&&!qn(it)&&!it.hold&&p)return;
     if(g!==last){last=g;var all=items.filter(function(x){var pp=lookup(x.key);return (pp?pp.g:"?")===g});var held=all.length&&all.every(function(x){return x.hold});
       h+='<tr class="gh"><td colspan="8">'+(g==="?"?"Unmatched":GN[g])+' <span class="muted" style="color:#cfe6ef">('+all.length+' products)</span></td><td class="n" id="gs_'+g+'"></td><td><button class="'+(held?"rel":"hold")+'" data-g="'+g+'" data-f="ghold">'+(held?"Release group":"Hold group")+'</button></td></tr>'}
-    h+='<tr id="r'+i+'" class="'+(it.hold?"held":it.review?"rev":"")+'"><td>'+(i+1)+'</td><td>'+(it.raw||it.read?(it.raw||"").replace(/</g,"&lt;")+(it.read?' <span class="muted">['+it.read+']</span>':""):"")+'</td><td><select data-i="'+i+'" data-f="key">'+opts(it.key)+'</select></td>'+
+    h+='<tr id="r'+i+'" class="'+(it.hold?"held":it.review?"rev":"")+'"><td>'+(i+1)+'</td><td>'+(it.raw||it.read?(it.raw||"").replace(/</g,"&lt;")+(it.read?' <span class="muted">['+it.read+']</span>':""):"")+'</td><td><select data-i="'+i+'" data-f="key">'+opts(it.key)+'</select>'+(!p?'<div class="warn">Not in list - left out of the order</div>':p.disc?'<div class="warn">Discontinued - left out of the order</div>':'')+'</td>'+
     '<td><span class="stp"><button class="alt" data-i="'+i+'" data-f="dec">−</button><input class="q" inputmode="numeric" data-i="'+i+'" data-f="n" value="'+it.n+'" placeholder="0"><button class="alt" data-i="'+i+'" data-f="inc">+</button></span></td>'+
     '<td><select data-i="'+i+'" data-f="unit"><option value="0"'+(it.ctn?"":" selected")+'>pcs</option><option value="1"'+(it.ctn?" selected":"")+'>ctn</option></select></td>'+
     '<td>'+(it.ctn?'<input class="u" inputmode="numeric" data-i="'+i+'" data-f="ctn" value="'+(CT[it.key]||"")+'">':"")+'</td><td class="n" id="dp'+i+'"></td><td class="n" id="un'+i+'"></td><td class="n" id="am'+i+'"></td>'+
@@ -164,8 +164,9 @@ function render(){
 function recalc(){
   var T={el:0,ex:0,sv:0},w=[],cnt=0,gsub={};
   items.forEach(function(it,i){var p=lookup(it.key),u=unitsOf(it),amt=null,q=qn(it);
-    if(p&&p.dp!=null&&u&&!it.hold){amt=u*p.dp;T[p.g]+=amt;cnt++;gsub[p.g]=(gsub[p.g]||0)+amt}
-    if(!it.hold&&q){if(!p)w.push("Line "+(i+1)+": product not matched.");else if(p.dp==null)w.push(p.n+" has no rate in this list.");else if(u==null)w.push(p.n+" is in cartons: set Units/ctn to price it.")}
+    if(p&&!p.disc&&p.dp!=null&&u&&!it.hold){amt=u*p.dp;T[p.g]+=amt;cnt++;gsub[p.g]=(gsub[p.g]||0)+amt}
+    if(!p&&(it.raw||q)&&!it.hold)w.push("LEFT OUT (not in price list): "+(it.raw||"line "+(i+1))+" - pick the right product if it is a wrong match.");else if(p&&p.disc&&(it.raw||q)&&!it.hold)w.push("LEFT OUT (discontinued): "+p.n+" "+p.p+" cannot be ordered.");
+    if(!it.hold&&q&&p&&!p.disc){if(p.dp==null)w.push(p.n+" has no rate in this list.");else if(u==null)w.push(p.n+" is in cartons: set Units/ctn to price it.")}
     var e=$("dp"+i);if(e){e.textContent=p&&p.dp!=null?fm(p.dp):"";$("un"+i).textContent=u?fm(u):"";$("am"+i).textContent=amt!=null?fm(amt):""}});
   ["el","ex","sv","?"].forEach(function(g){var e=$("gs_"+g);if(e)e.textContent=gsub[g]?fm(gsub[g]):""});
   var tl=$("dp").value.replace(/\D/g,"");if(tl&&tl.length!==11&&tl.length!==10+2)w.unshift("Contact number has "+tl.length+" digits (a mobile number has 11).");
@@ -180,11 +181,10 @@ function message(T){
   var g=$("dg").value||"",nm=(($("dn").value||"DISTRIBUTION")+" "+($("dc").value||"")).trim().replace(/\.$/,"")+".";
   var L=["Dear A.O.A. kindly Despatch following products to",nm,"",$("dm").value||"",$("dp").value||"",""];
   var by={el:[],ex:[],sv:[]},unk=[];
-  items.forEach(function(it){if(it.hold||!qn(it))return;var p=lookup(it.key);if(!p){unk.push((it.raw||"?")+" (review)");return}by[p.g].push(p.n+" "+p.p+" = "+qtxt(it)+(it.review?" (review)":""))});
+  items.forEach(function(it){if(it.hold||!qn(it))return;var p=lookup(it.key);if(!p||p.disc)return;by[p.g].push(p.n+" "+p.p+" = "+qtxt(it)+(it.review?" (review)":""))});
   var gs=ORD.filter(function(k){return by[k].length}),multi=gs.length>1;
   gs.forEach(function(k){L.push("("+((multi||!g?GN[k]:g).toUpperCase())+")","");by[k].forEach(function(x){L.push(x)});L.push("")});
-  if(unk.length){L.push("(NOT MATCHED)","");unk.forEach(function(x){L.push(x)});L.push("")}
-  L.push("THANKS");
+    L.push("THANKS");
   if($("amt").value==="1"){L.push("");["el","ex","sv"].forEach(function(k){if(T[k])L.push(GN[k]+" net: Rs. "+fm(T[k]*(1-DISC[k])))})}
   return L.join("\n")}
 function fillD(d){$("dn").value=d.name||"";$("dc").value=d.city||"";$("dm").value=d.mgr||"";$("dp").value=d.tel||"";$("dg").value=d.group?GN[d.group]:""}
