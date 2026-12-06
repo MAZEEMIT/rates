@@ -165,7 +165,7 @@ section+section{margin-top:18px}
   <div class="ptitle"><span id="pwhat"></span> · printed <span id="pdate"></span></div>
   </div></div>
   <div class="bar">
-    <label class="mon"><span class="sr">Month</span><select id="mon" aria-label="Price list month"><option value="dec">December 2026 (current)</option><option value="nov">November 2026 (previous rates)</option></select></label>
+    <label class="mon"><span class="sr">Month</span><select id="mon" aria-label="Price list month"></select></label>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-el" aria-selected="true">Elegant</button>
       <button role="tab" id="t-ex" aria-selected="false">Excellent</button>
@@ -187,328 +187,23 @@ section+section{margin-top:18px}
 <div class="legend" id="legend"></div>
 <main id="main"></main>
 </div>
+<script src="data.js"></script>
 <script>
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
-var EL=[
-["BEON VIZTAT DROP", "30 ml", 265, 155, 0, "SYMPTOMATIC MOUTH SORE RELIEF"],
-["BEON VIZTAT DROP", "10 ml", 199, 110, 0, "SYMPTOMATIC MOUTH SORE RELIEF"],
-["DEVAAS-D LIQUID (one shot)", "25 ml", 433, 190, 0, "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG"],
-["DEVAAS-D DROPS (kids)", "10 ml", 352, 150, 0, "VITAMIN D3 & K2 LIQUID FOR KIDS"],
-["DEVAAS-D (yellow cap)", "25 ml", 433, 160, 0, "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG"],
-["INSTACID SYP MINT", "120 ml", 178.85, 80, 1, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["INSTACID SYP STRAWBERRY", "120 ml", 178.85, 80, 1, "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate"],
-["INSTACID SYP ORANGE", "120 ml", 178.85, 80, 1, "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate"],
-["INSTACID SACHET MINT", "10's", 265.72, 125, 0, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["INSTACID SACHET STRAWBERRY", "10's", 265.72, 135, 1, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["COFMAXYL SYP", "120 ml", 173.74, 78, 1, "Licorice / Black Pepper Extract, Thyme & Anise Oil"],
-["COFMAXYL DROPS", "30 ml", 153.3, 70, 0, "Licorice / Black Pepper Extract, Thyme & Anise Oil"],
-["FINAGO SYP", "120 ml", 235.06, 90, 0, "Ivy Leaf, Licorice & Thyme Extract"],
-["FINAGO DROP", "30 ml", 163.52, 75, 0, "Ivy Leaf, Licorice & Thyme Extract"],
-["PROWL SYP", "120 ml", 235.06, 98, 1, "Prune Juice and Senna Leaf Extract"],
-["PROWL SYP (kids)", "60 ml", 158.34, 70, 0, "Prune Juice and Senna Leaf Extract"],
-["COLEEZ DROPS", "30 ml", 143.08, 78, 0, "Foeniculum vulgare, Mentha piperita, Carum carvi & Ginger Ext"],
-["PROLAC VANILLA", "1's", 792.05, 325, 0, "Nutrivigor complete balanced milk powder"],
-["PROLAC CHOCO", "1's", 802.27, 340, 0, "Nutrivigor complete balanced milk powder"],
-["INTRA-C JAR ORANGE", "30's", 470.12, 220, 0, "VITAMIN C 500MG (DIETARY SUPPLEMENT)"],
-["INTRA-C JAR MANGO", "30's", 470.12, 220, 0, "VITAMIN C 500MG (DIETARY SUPPLEMENT)"],
-["MACSTIN ZINC SYP", "60 ml", 143.08, 65, 0, "Zinc Oxide & Acacia Extract"],
-["JAM E PODINA SYP", "120 ml", 178.85, 78, 1, "Cuminum cyminum Extract + Peppermint Ext"],
-["JAM E PODINA DROPS", "30 ml", 168.63, 70, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["BH-CAL ALU", "20's", 562.1, 165, 0, "Calcium Carbonate + Vitamin D3 + Vitamin K2"],
-["BH-CAL JAR", "30's", 776.72, 290, 0, "Calcium Carbonate + Vitamin D3 + Vitamin K2"],
-["APTIMA SYP", "120 ml", 235.06, 95, 1, "Emblica officinalis, Achillea millefolium, Elettaria"],
-["APTIMA DROPS (kids)", "30 ml", 245.28, 85, 1, "VITAMIN B COMPLEX WITH LYSINE"],
-["APTIMA ALU", "20's", 577.43, 160, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["APTIMA JAR", "30's", 781.83, 245, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["ANIFEX", "20's", null, 250, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["ANIFEX", "30's", null, 345, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["WIZTRUM SYP", "60 ml", 220, 100, 0, "12 MULTIVITAMINS & MINERALS"],
-["WIZTRUM SYP", "120 ml", 330, 150, 0, "12 MULTIVITAMINS & MINERALS"],
-["WIZTRUM DROP (kids, choco)", "30 ml", null, 105, 0, "12 MULTIVITAMINS & MINERALS"],
-["BIONZO SACHETS", "10's", 265.72, 130, 0, "Cranberry, Ginger powdered Extract & Vitamin C"],
-["QD 10 TAB", "10's", 572, 240, 0, "CO-ENZYME Q10 50MG"],
-["INTRA-C SACHET ORANGE", "10's", null, null, 0, "Calcium with Vitamin C + Vitamin K2"],
-["INTRA-C EFFERVESCENT ORANGE", "10's", 470, 220, 0, "Calcium with Vitamin C + Vitamin K2"],
-["LIGOWEL ALU", "10's", 470.12, 190, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
-["LIGOWEL JAR", "30's", 1400.14, 495, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
-["REFOLIC SACHET", "10's", 1175.3, 330, 1, "Myo-Inositol + L-Methyl Folate"],
-["FEPREG ALU", "20's", 694.96, 270, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
-["FEPREG JAR", "30's", 1250, 450, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
-["MSDIFOL SYP", "120 ml", 295, 120, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MSDIFOL DROPS", "30 ml", 199.29, 85, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MSDIFOL SYP", "60 ml", 220, 80, 1, "IRON + FOLIC ACID + VITAMIN B12"],
-["MSDIFOL ALU", "20's", 546.77, 172, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["OPTHOVIT SYP", "120 ml", 235.06, 110, 0, "MULTIVITAMINS + MINERALS for AMD & eye health"],
-["OPTHOVIT ALU", "20's", 480.34, 190, 1, "MULTIVITAMINS + MINERALS for AMD & eye health"],
-["TOOT SIAH SYP", "120 ml", 201.33, 90, 0, "Black Mulberry & Mulathi Extract"],
-["EURO-D3 ALU", "30's", 398.58, 150, 0, "DIETARY SUPPLEMENT VITAMIN D3 5000 IU"],
-["MS-GINKO SYP", "120 ml", 329, 100, 0, "DIETARY SUPPLEMENT"],
-["MS-GINKO SYP", "240 ml", 723, 198, 1, "DIETARY SUPPLEMENT"],
-["WIZCOBAL TAB", "30's", 330, 130, 0, "MECOBALAMIN 500MCG AS VITAMIN B12"],
-["MACMIN JAR", "30's", 991.34, 310, 0, "18 MULTIVITAMINS & MINERALS"],
-["MACMIN ALU", "20's", 786.94, 230, 0, "18 MULTIVITAMINS & MINERALS"]
-];
-var EXM=[
-["DVIN D SOFTGEL", "1's", 390, 90, 0, "Vitamin D3 (200,000 IU) + K2"],
-["CINO D DROPS (kids)", "10 ml", 337.26, 140, 0, "CHOLECALCIFEROL 1500 IU VITAMIN D + VITAMIN A"],
-["CINO D DRINKABLE", "25 ml", 423.11, 195, 0, "VITAMIN D3 200,000 IU (SUGAR FREE)"],
-["DIVER STRONG MEN SACHET", "10's", 1995, 650, 0, "Tribulus Terrestris, Maca Root, Panax Ginseng, Tongkat Ali, Green Tea, L-Arginine HCl, Horny Goat Weed, Magnesium Sulphate, Vitamin B3 USP"],
-["ENSICID ANTACID SYP", "120 ml", 222, 85, 0, "Peppermint Oil USP, Anise Oil USP, Clove Oil USP, Cardamom Oil USP, Fennel Oil USP"],
-["HAZMION SACHET", "10's", 290, 160, 1, "Fennel Ext + Caraway Ext + Coriander Ext + Black Pepper Ext + Mango Powder Ext + Zingiber Ext"],
-["PULMITUS SYP", "120 ml", 220, 90, 0, "Vitex negundo Ext + Ocimum sanctum Ext + Mentha piperita Ext + Orange Peel Ext + Glycyrrhiza glabra Ext"],
-["BEOFEV LIQUID", "60 ml", 165, 65, 0, "Natural remedy for cough, fever, pain"],
-["GLUTAVIZ", "6's", 1995, 795, 0, "DIETARY SUPPLEMENT (BEAUTY SHOTS)"],
-["VEONVIT A-Z TAB", "20's", 650, 195, 0, "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE"],
-["VEONVIT A-Z JAR", "30's", 795, 275, 0, "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE"],
-["VEONCOBAL ORAL LIQUID", "10's", 998, 285, 0, "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU"],
-["VEONCOBAL ALU TAB", "30's", 449.82, 150, 0, "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU"],
-["VEONTIN BIOTIN JAR", "30's", 1365, 430, 0, "BIOTIN (B7) DIETARY SUPPLEMENT for skin, nail & hair"],
-["BIONZO SYP", "120 ml", 250, 130, 0, "Cranberry, Ginger powdered Extract & Vitamin C"],
-["MS PODINA SYP", "120 ml", null, null, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["MS PODINA SYP", "240 ml", null, null, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["MACFLORA SACHET", "10's", 680, 220, 1, "LACTOBACILLUS RHAMNOSUS LRA05 USP 5 BILLION + BIFIDOBACTERIUM LACTIS BLA80 USP 2 BILLION"],
-["BEON INTRA CZ SYP", "60 ml", 148, 70, 1, "Zinc & Vitamin C"],
-["INTRA C LIQUID DROPS", "10 ml", null, null, 0, "Vitamin C & E"],
-["MS-FOL", "60's", 192, 90, 0, "FOLIC ACID"],
-["HYOWIZ TAB", "50's", 475, 230, 1, "Zingiber officinale USP, Thyme USP, Mentha piperita USP, Pimpinella anisum USP, Cinnamon USP"],
-["NOSVITRUM ORS SACHET", "20's", 650, 360, 0, "Potassium Chloride USP, Sodium Chloride USP, Vitamin C"],
-["MS VIT FISH OIL SYP", "120 ml", 340, 120, 1, "Fish Oil, Vitamin A, C, D3, E"],
-["MS VIT DROPS", "30 ml", null, null, 0, "Fish Oil, Vitamin A, C, D3, E"],
-["GLOST MOM VANILLA", "1's", 802.27, 320, 0, null],
-["GLOST MOM CHOCO", "1's", 825, 330, 1, null],
-["INSTAFOL", "30's", 474.3, 140, 0, "L-METHYLFOLATE 400MCG + OMEGA-3 1000MCG"],
-["MAGTUM 3 ALU", "20's", 633.64, 400, 0, "OMEGA-3, CO-ENZYME Q10, L-ARGININE"],
-["FLORID TAB", "20's", 470.12, 200, 0, "Horse Chestnut USP & Suranjan"],
-["GLOMOR SYP", "120 ml", 245.28, 98, 0, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLOMOR TAB", "20's", 449.68, 160, 1, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLOMOR DROPS", "30 ml", 210, 90, 0, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLYCINOS TAB", "10's", 450, 185, 1, "Magnesium Glycinate 500MG"],
-["GLYCINOS JAR", "30's", 1350, 425, 0, "Magnesium Glycinate 500MG"],
-["GLYCINOS JAR", "60's", 2250, 650, 0, "Magnesium Glycinate 500MG"],
-["MACVIT ALU", "20's", 602.98, 150, 0, "Complete Multivitamin & Minerals"],
-["MACVIT JAR", "30's", 807.38, 245, 1, "Complete Multivitamin & Minerals"],
-["OSTMAC ALU", "2x10's", 508.96, 140, 0, "Calcium Carbonate & Vitamin D3"],
-["OSTMAC CHEWABLE JAR", "30's", 694.96, 195, 0, "Calcium Carbonate & Vitamin D3"],
-["OSTMAC SYP", "120 ml", null, null, 0, "Calcium Carbonate & Vitamin D3"],
-["CINO-Z EFFERVESCENT ORANGE", "20's", 388.36, 165, 0, "VITAMIN C + CALCIUM + VITAMIN D"],
-["MS TOOT SIAH TAB", "50's", 199, 120, 1, "Black Mulberry USP & Mulathi USP"]
-];
-var SF=[
-["CALCIUM-C SACHET", "10's", 220, 95, 1, "CALCIUM & VITAMIN C"],
-["PRACRAN SACHET", "10's", 440, 150, 0, "CRANBERRY JUICE EXT 200MG + VITAMIN C 50MG"],
-["KALIFER-D SYP", "120 ml", 290, 105, 0, "12 MULTIVITAMINS & MINERALS"],
-["FESH-DAY D3 DROPS", "10 ml", 330, 98, 0, "VITAMIN D3"],
-["GINOFESH SYP", "240 ml", 775, 225, 0, "GINKGO BILOBA (DIETARY SUPPLEMENT)"],
-["CHIROTOL-F SACHET", "10's", 1050, 295, 0, "L-METHYLFOLATE + MYO-INOSITOL + D-CHIRO-INOSITOL"],
-["FLAVITINE SYP", "120 ml", 260, 110, 1, "L-CARNITINE, L-LYSINE & B-COMPLEX"],
-["FERISIAH TOOTSIAH SYP", "120 ml", 220, 110, 1, "TOOT SIAH WITH MULATHI"]
-];
-var SA=[
-["SOGEL MOUTH GEL TUBE", "20 mg", 185, 95, 0, "PEPPERMINT OIL (BP) + MENTHOL (USP) + EUCALYPTUS OIL (USP)"],
-["ORA OIL", "10 ml", 198, 110, 0, "MADE FROM NATURAL INGREDIENTS"],
-["XONLY PAIN OIL", "1's", 1650, 595, 0, "WINTER GREEN OIL (USP), PEPPERMINT OIL (USP), TURPENTINE OIL (USP), EUCALYPTUS OIL (USP), CAMPHOR (BP)"],
-["PANELGESIC CREAM", "30 gm", 250, 135, 1, "WINTER GREEN OIL (USP), PEPPERMINT OIL (USP), TURPENTINE OIL (USP), EUCALYPTUS OIL (USP), CAMPHOR (BP)"],
-["NET MOSQUITO REPELLENT CREAM", "1's", 340, 200, 0, "TEA TREE OIL (USP), CLOVE OIL (USP), LEMON OIL (USP)"]
-];
-// bonus rows: [name, pack, TP, N, M, after-bonus, changedFlag]
-var BE=[
-["INSTACID SYP MINT", "120 ml", 80, 12, 1, 74, 1],
-["INSTACID SYP STRAWBERRY", "120 ml", 80, 12, 1, 74, 1],
-["INSTACID SYP ORANGE", "120 ml", 80, 12, 1, 74, 1],
-["INSTACID SACHET MINT", "10's", 125, 12, 1, 115, 0],
-["INSTACID SACHET STRAWBERRY", "10's", 135, 12, 1, 125, 1],
-["JAM E PODINA SYP", "120 ml", 78, 12, 1, 72, 1],
-["FINAGO SYP", "120 ml", 90, 12, 1, 83, 0],
-["MACMIN JAR", "30's", 310, 4, 1, 248, 0],
-["MACMIN ALU", "20's", 230, 4, 1, 184, 0],
-["COFMAXYL SYP", "120 ml", 78, 12, 1, 72, 1],
-["WIZCOBAL", "20's", 130, 5, 1, 108, 0],
-["MACSTIN", "60 ml", 65, 12, 1, 60, 0],
-["APTIMA JAR", "30's", 245, 5, 1, 204, 0],
-["TOOT SIAH SYP", "120 ml", 90, 12, 1, 83, 0],
-["WIZCOBAL", "30's", 130, 5, 1, 108, 0],
-["BIO-D3", "20's", 135, 5, 3, 84, 0]
-];
-var BX=[
-["FLORID TAB", "20's", 200, 5, 1, 167, 0],
-["BEOFEV SYP", "60 ml", 65, 12, 1, 60, 0],
-["MS-FOL", "60's", 90, 10, 1, 82, 0],
-["DVIN D SOFTGEL", "1's", 90, 10, 1, 82, 0],
-["DIVER STRONG MEN SACHET", "10's", 650, 5, 1, 542, 0],
-["INSTAFOL TAB", "30's", 140, 4, 1, 112, 0]
-];
-var BS=[
-["PRACRAN SACHETS", "10's", 150, 10, 1, 135, 0],
-["ORA OIL", "10 ml", 110, 11, 1, 101, 0],
-["SOGEL MOUTH GEL", "20 mg", 95, 11, 1, 87, 0],
-["KALIFER-D SYP", "120 ml", 105, 10, 1, 95, 0],
-["FLAVITINE SYP", "120 ml", 110, 10, 1, 100, 1],
-["FERISIAH TOOTSIAH SYP", "120 ml", 110, 10, 1, 100, 1]
-];
-
-var EL_N=[
-["BEON VIZTAT DROP", "30 ml", 265, 155, 0, "SYMPTOMATIC MOUTH SORE RELIEF"],
-["BEON VIZTAT DROP", "10 ml", null, 110, 0, "SYMPTOMATIC MOUTH SORE RELIEF"],
-["DEVAAS-D LIQUID (one shot)", "25 ml", 433, 190, 0, "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG"],
-["DEVAAS-D DROPS (kids)", "10 ml", 352, 150, 0, "VITAMIN D3 & K2 LIQUID FOR KIDS"],
-["DEVAAS-D (yellow cap)", "25 ml", 433, 160, 0, "VITAMIN D3 200,000 IU + VITAMIN K2 90MCG"],
-["INSTACID SYP MINT", "120 ml", 178.85, 76, 0, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["INSTACID SYP STRAWBERRY", "120 ml", 178.85, 76, 0, "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate"],
-["INSTACID SYP ORANGE", "120 ml", 178.85, 76, 0, "Turmeric, Ginger, Peppermint, Fennel Ext, Menthol & Calcium carbonate"],
-["INSTACID SACHET MINT", "10's", 265.72, 125, 0, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["INSTACID SACHET STRAWBERRY", "10's", 265.72, 125, 0, "Turmeric, Ginger, Peppermint, Fennel Ext & Calcium carbonate"],
-["COFMAXYL SYP", "120 ml", 173.74, 76, 0, "Licorice / Black Pepper Extract, Thyme & Anise Oil"],
-["COFMAXYL DROPS", "30 ml", 153.3, 70, 1, "Licorice / Black Pepper Extract, Thyme & Anise Oil"],
-["FINAGO SYP", "120 ml", 235.06, 90, 0, "Ivy Leaf, Licorice & Thyme Extract"],
-["FINAGO DROP", "30 ml", 163.52, 75, 0, "Ivy Leaf, Licorice & Thyme Extract"],
-["PROWL SYP", "120 ml", 235.06, 95, 0, "Prune Juice and Senna Leaf Extract"],
-["PROWL SYP (kids)", "60 ml", 158.34, 70, 0, "Prune Juice and Senna Leaf Extract"],
-["COLEEZ DROPS", "30 ml", 143.08, 78, 1, "Foeniculum vulgare, Mentha piperita, Carum carvi & Ginger Ext"],
-["PROLAC VANILLA", "1's", 792.05, 325, 0, "Nutrivigor complete balanced milk powder"],
-["PROLAC CHOCO", "1's", 802.27, 340, 0, "Nutrivigor complete balanced milk powder"],
-["INTRA-C JAR ORANGE", "30's", 470.12, 220, 0, "VITAMIN C 500MG (DIETARY SUPPLEMENT)"],
-["INTRA-C JAR MANGO", "30's", 470.12, 220, 0, "VITAMIN C 500MG (DIETARY SUPPLEMENT)"],
-["MACSTIN ZINC SYP", "60 ml", 143.08, 65, 0, "Zinc Oxide & Acacia Extract"],
-["JAM E PODINA SYP", "120 ml", 178.85, 76, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["JAM E PODINA DROPS", "30 ml", 168.63, 70, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["BH-CAL ALU", "20's", 562.1, 165, 1, "Calcium Carbonate + Vitamin D3 + Vitamin K2"],
-["BH-CAL JAR", "30's", 776.72, 290, 0, "Calcium Carbonate + Vitamin D3 + Vitamin K2"],
-["APTIMA SYP", "120 ml", 235.06, 90, 0, "Emblica officinalis, Achillea millefolium, Elettaria"],
-["APTIMA DROPS (kids)", "30 ml", 245.28, 80, 0, "VITAMIN B COMPLEX WITH LYSINE"],
-["APTIMA ALU", "20's", 577.43, 160, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["APTIMA JAR", "30's", 781.83, 245, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["ANIFEX", "20's", null, 250, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["ANIFEX", "30's", null, 345, 0, "MULTIVITAMINS + MINERALS (ENERGY BOOSTER)"],
-["WIZTRUM SYP", "60 ml", 220, 100, 0, "12 MULTIVITAMINS & MINERALS"],
-["WIZTRUM SYP", "120 ml", 330, 150, 0, "12 MULTIVITAMINS & MINERALS"],
-["WIZTRUM DROP (kids, choco)", "30 ml", null, 105, 0, "12 MULTIVITAMINS & MINERALS"],
-["BIONZO SACHETS", "10's", 265.72, 130, 1, "Cranberry, Ginger powdered Extract & Vitamin C"],
-["QD 10 TAB", "10's", 572, 240, 0, "CO-ENZYME Q10 50MG"],
-["INTRA-C SACHET ORANGE", "10's", null, null, 0, "Calcium with Vitamin C + Vitamin K2"],
-["INTRA-C EFFERVESCENT ORANGE", "10's", 470, 220, 0, "Calcium with Vitamin C + Vitamin K2"],
-["LIGOWEL ALU", "10's", 470.12, 190, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
-["LIGOWEL JAR", "30's", 1400.14, 495, 0, "GINKGO BILOBA EXT, ZINC OXIDE, SELENIUM, VITAMIN E & C, GINSENG EXT"],
-["REFOLIC SACHET", "10's", 1175.3, 320, 0, "Myo-Inositol + L-Methyl Folate"],
-["FEPREG ALU", "20's", 694.96, 270, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
-["FEPREG JAR", "30's", 1250, 450, 0, "KEY NUTRIENTS + INOSITOL, FOLIC ACID + MINERALS"],
-["MSDIFOL SYP", "120 ml", 235.06, 120, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MSDIFOL DROPS", "30 ml", 199.29, 85, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["MSDIFOL ALU", "20's", 546.77, 172, 0, "IRON + FOLIC ACID + VITAMIN B12"],
-["OPTHOVIT SYP", "120 ml", 235.06, 110, 0, "MULTIVITAMINS + MINERALS for AMD & eye health"],
-["OPTHOVIT ALU", "20's", 480.34, 180, 0, "MULTIVITAMINS + MINERALS for AMD & eye health"],
-["TOOT SIAH SYP", "120 ml", 201.33, 90, 0, "Black Mulberry & Mulathi Extract"],
-["EURO-D3 ALU", "30's", 398.58, 150, 0, "DIETARY SUPPLEMENT VITAMIN D3 5000 IU"],
-["MS-GINKO SYP", "120 ml", 329, 100, 0, "DIETARY SUPPLEMENT"],
-["MS-GINKO SYP", "240 ml", 723, 190, 0, "DIETARY SUPPLEMENT"],
-["WIZCOBAL TAB", "30's", 330, 130, 0, "MECOBALAMIN 500MCG AS VITAMIN B12"],
-["MACMIN JAR", "30's", 991.34, 310, 1, "18 MULTIVITAMINS & MINERALS"],
-["MACMIN ALU", "20's", 786.94, 230, 1, "18 MULTIVITAMINS & MINERALS"]
-];
-var EXM_N=[
-["DVIN D SOFTGEL", "1's", 390, 90, 0, "Vitamin D3 (200,000 IU) + K2"],
-["CINO D DROPS (kids)", "10 ml", 337.26, 140, 0, "CHOLECALCIFEROL 1500 IU VITAMIN D + VITAMIN A"],
-["CINO D DRINKABLE", "25 ml", 423.11, 195, 0, "VITAMIN D3 200,000 IU (SUGAR FREE)"],
-["DIVER STRONG MEN SACHET", "10's", 1995, 650, 0, "Tribulus Terrestris, Maca Root, Panax Ginseng, Tongkat Ali, Green Tea, L-Arginine HCl, Horny Goat Weed, Magnesium Sulphate, Vitamin B3 USP"],
-["ENSICID ANTACID SYP", "120 ml", 222, 85, 0, "Peppermint Oil USP, Anise Oil USP, Clove Oil USP, Cardamom Oil USP, Fennel Oil USP"],
-["HAZMION SACHET", "10's", 290, 150, 0, "Fennel Ext + Caraway Ext + Coriander Ext + Black Pepper Ext + Mango Powder Ext + Zingiber Ext"],
-["PULMITUS SYP", "120 ml", 220, 90, 0, "Vitex negundo Ext + Ocimum sanctum Ext + Mentha piperita Ext + Orange Peel Ext + Glycyrrhiza glabra Ext"],
-["BEOFEV LIQUID", "60 ml", 165, 65, 0, "Natural remedy for cough, fever, pain"],
-["GLUTAVIZ", "6's", 1995, 795, 0, "DIETARY SUPPLEMENT (BEAUTY SHOTS)"],
-["VEONVIT A-Z TAB", "20's", 650, 195, 0, "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE"],
-["VEONVIT A-Z JAR", "30's", 795, 275, 0, "VITAMINS B1, B2, B3, B6, C, D, PANTHENOL, L-LYSINE"],
-["VEONCOBAL ORAL LIQUID", "10's", 998, 285, 0, "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU"],
-["VEONCOBAL ALU TAB", "30's", 449.82, 150, 0, "MECOBALAMIN (USP) 500 MCG + VITAMIN D3 (USP) 400 IU"],
-["VEONTIN BIOTIN JAR", "30's", 1365, 430, 0, "BIOTIN (B7) DIETARY SUPPLEMENT for skin, nail & hair"],
-["BIONZO SYP", "120 ml", 250, 130, 0, "Cranberry, Ginger powdered Extract & Vitamin C"],
-["MS PODINA SYP", "120 ml", null, null, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["MS PODINA SYP", "240 ml", null, null, 0, "Cuminum cyminum Extract + Peppermint Ext"],
-["MACFLORA SACHET", "10's", 680, 205, 0, "LACTOBACILLUS RHAMNOSUS LRA05 USP 5 BILLION + BIFIDOBACTERIUM LACTIS BLA80 USP 2 BILLION"],
-["BEON INTRA CZ SYP", "60 ml", 148, 60, 0, "Zinc & Vitamin C"],
-["INTRA C LIQUID DROPS", "10 ml", null, null, 0, "Vitamin C & E"],
-["MS-FOL", "60's", 192, 90, 0, "FOLIC ACID"],
-["HYOWIZ TAB", "50's", null, null, 0, "Zingiber officinale USP, Thyme USP, Mentha piperita USP, Pimpinella anisum USP, Cinnamon USP"],
-["NOSVITRUM ORS SACHET", "20's", 650, 360, 0, "Potassium Chloride USP, Sodium Chloride USP, Vitamin C"],
-["MS VIT FISH OIL SYP", "120 ml", null, null, 0, "Fish Oil, Vitamin A, C, D3, E"],
-["MS VIT DROPS", "30 ml", null, null, 0, "Fish Oil, Vitamin A, C, D3, E"],
-["GLOST MOM VANILLA", "1's", 802.27, 320, 0, null],
-["GLOST MOM CHOCO", "1's", 825, 340, 0, null],
-["INSTAFOL", "30's", 474.3, 140, 0, "L-METHYLFOLATE 400MCG + OMEGA-3 1000MCG"],
-["MAGTUM 3 ALU", "20's", 633.64, 400, 0, "OMEGA-3, CO-ENZYME Q10, L-ARGININE"],
-["FLORID TAB", "20's", 470.12, 200, 0, "Horse Chestnut USP & Suranjan"],
-["GLOMOR SYP", "120 ml", 245.28, 98, 0, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLOMOR TAB", "20's", 449.68, 150, 0, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLOMOR DROPS", "30 ml", null, 90, 0, "Ferrous Sulphate (BP) & Folic Acid (BP)"],
-["GLYCINOS TAB", "10's", 450, 175, 0, "Magnesium Glycinate 500MG"],
-["GLYCINOS JAR", "30's", 1350, 425, 0, "Magnesium Glycinate 500MG"],
-["GLYCINOS JAR", "60's", 2250, 650, 0, "Magnesium Glycinate 500MG"],
-["MACVIT ALU", "20's", 602.98, 150, 0, "Complete Multivitamin & Minerals"],
-["MACVIT JAR", "30's", 807.38, 230, 0, "Complete Multivitamin & Minerals"],
-["OSTMAC ALU", "2x10's", 508.96, 140, 0, "Calcium Carbonate & Vitamin D3"],
-["OSTMAC CHEWABLE JAR", "30's", 694.96, 195, 0, "Calcium Carbonate & Vitamin D3"],
-["OSTMAC SYP", "120 ml", null, null, 0, "Calcium Carbonate & Vitamin D3"],
-["CINO-Z EFFERVESCENT ORANGE", "20's", 388.36, 165, 0, "VITAMIN C + CALCIUM + VITAMIN D"],
-["MS TOOT SIAH TAB", "50's", null, null, 0, "Black Mulberry USP & Mulathi USP"]
-];
-var SF_N=[
-["CALCIUM-C SACHET", "10's", 220, 90, 0, "CALCIUM & VITAMIN C"],
-["PRACRAN SACHET", "10's", 440, 150, 0, "CRANBERRY JUICE EXT 200MG + VITAMIN C 50MG"],
-["KALIFER-D SYP", "120 ml", 290, 105, 0, "12 MULTIVITAMINS & MINERALS"],
-["FESH-DAY D3 DROPS", "10 ml", 330, 98, 0, "VITAMIN D3"],
-["GINOFESH SYP", "240 ml", 775, 225, 0, "GINKGO BILOBA (DIETARY SUPPLEMENT)"],
-["CHIROTOL-F SACHET", "10's", 1050, 295, 0, "L-METHYLFOLATE + MYO-INOSITOL + D-CHIRO-INOSITOL"]
-];
-var SA_N=[
-["SOGEL MOUTH GEL TUBE", "20 mg", 185, 95, 0, "PEPPERMINT OIL (BP) + MENTHOL (USP) + EUCALYPTUS OIL (USP)"],
-["ORA OIL", "10 ml", 198, 110, 0, "MADE FROM NATURAL INGREDIENTS"],
-["XONLY PAIN OIL", "1's", 1650, 595, 0, "WINTER GREEN OIL (USP), PEPPERMINT OIL (USP), TURPENTINE OIL (USP), EUCALYPTUS OIL (USP), CAMPHOR (BP)"],
-["PANELGESIC CREAM", "30 gm", 250, 125, 0, "WINTER GREEN OIL (USP), PEPPERMINT OIL (USP), TURPENTINE OIL (USP), EUCALYPTUS OIL (USP), CAMPHOR (BP)"],
-["NET MOSQUITO REPELLENT CREAM", "1's", 340, 200, 0, "TEA TREE OIL (USP), CLOVE OIL (USP), LEMON OIL (USP)"]
-];
-var BE_N=[
-["INSTACID SYP MINT", "120 ml", 76, 12, 1, 70, 0],
-["INSTACID SYP STRAWBERRY", "120 ml", 76, 12, 1, 70, 0],
-["INSTACID SYP ORANGE", "120 ml", 76, 12, 1, 70, 0],
-["INSTACID SACHET MINT", "10's", 125, 12, 1, 115, 0],
-["INSTACID SACHET STRAWBERRY", "10's", 125, 12, 1, 115, 0],
-["JAM E PODINA SYP", "120 ml", 76, 12, 1, 70, 0],
-["FINAGO SYP", "120 ml", 90, 12, 1, 83, 0],
-["MACMIN JAR", "30's", 310, 4, 1, 248, 1],
-["MACMIN ALU", "20's", 230, 4, 1, 184, 1],
-["COFMAXYL SYP", "120 ml", 76, 12, 1, 70, 0],
-["WIZCOBAL", "20's", 130, 5, 1, 108, 0],
-["MACSTIN", "60 ml", 65, 12, 1, 60, 0],
-["APTIMA JAR", "30's", 245, 5, 1, 204, 0],
-["TOOT SIAH SYP", "120 ml", 90, 12, 1, 83, 0],
-["WIZCOBAL", "30's", 130, 5, 1, 108, 0],
-["BIO-D3", "20's", 135, 5, 3, 84, 0]
-];
-var BX_N=[
-["FLORID TAB", "20's", 200, 5, 1, 167, 0],
-["BEOFEV SYP", "60 ml", 65, 12, 1, 60, 0],
-["MS-FOL", "60's", 90, 10, 1, 82, 0],
-["DVIN D SOFTGEL", "1's", 90, 10, 1, 82, 0],
-["DIVER STRONG MEN SACHET", "10's", 650, 5, 1, 542, 1],
-["INSTAFOL TAB", "30's", 140, 4, 1, 112, 1]
-];
-var BS_N=[
-["PRACRAN SACHETS", "10's", 150, 10, 1, 135, 0],
-["ORA OIL", "10 ml", 110, 11, 1, 101, 0],
-["SOGEL MOUTH GEL", "20 mg", 95, 11, 1, 87, 0],
-["KALIFER-D SYP", "120 ml", 105, 10, 1, 95, 0]
-];
-var EL_D=EL,EXM_D=EXM,SF_D=SF,SA_D=SA,BE_D=BE,BX_D=BX,BS_D=BS, month="dec", MNAME="December 2026";
+var AD=window.AMSAL_DATA, MD=AD.months, MKEYS=Object.keys(MD).sort().reverse(), CUR=MKEYS[0], PREV=MKEYS[1];
+var EL=MD[CUR].EL,EXM=MD[CUR].EXM,SF=MD[CUR].SF,SA=MD[CUR].SA,BE=MD[CUR].BE,BX=MD[CUR].BX,BS=MD[CUR].BS;
+var month=CUR, MNAME=MD[CUR].label;
 
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function fmt(v){return v==null?'<span class="na">—</span>':(Math.round(v*100)/100).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0})}
 
-var tab="el", query="", printing=false, psel=[], pkind="p", PDATE="", BMONTH="DECEMBER-2026";
-function setMonth(m){month=m;
-  if(m==="nov"){EL=EL_N;EXM=EXM_N;SF=SF_N;SA=SA_N;BE=BE_N;BX=BX_N;BS=BS_N;MNAME="November 2026";BMONTH="NOVEMBER-2026"}
-  else{EL=EL_D;EXM=EXM_D;SF=SF_D;SA=SA_D;BE=BE_D;BX=BX_D;BS=BS_D;MNAME="December 2026";BMONTH="DECEMBER-2026"}
-  $("h1").textContent=MNAME+" Price Lists and Bonus Scheme"; document.title=(m==="nov"?"Nov":"Dec")+" 2026 Price Lists and Bonus Scheme"; render()}
+var tab="el", query="", printing=false, psel=[], pkind="p", PDATE="", BMONTH=bm(CUR);
+function bm(k){return MD[k].label.toUpperCase().replace(" ","-")}
+function setMonth(m){month=m;var d=MD[m];EL=d.EL;EXM=d.EXM;SF=d.SF;SA=d.SA;BE=d.BE;BX=d.BX;BS=d.BS;MNAME=d.label;BMONTH=bm(m);
+  $("h1").textContent=MNAME+" Price Lists and Bonus Scheme"; document.title=MNAME+" Price Lists and Bonus Scheme"; render()}
 function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
 function rsf(v){return v==null?'<span class="na">—</span>':'Rs. '+fmt(v)}
 var LB=$("logo").src, LS="data:image/jpeg;base64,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";
@@ -608,6 +303,7 @@ $("t-el").onclick=function(){setTab("el")};
 $("t-ex").onclick=function(){setTab("ex")};
 $("t-sv").onclick=function(){setTab("sv")};
 $("t-bo").onclick=function(){setTab("bo")};
+$("mon").innerHTML=MKEYS.map(function(k,i){return '<option value="'+k+'">'+MD[k].label+(i===0?" (current)":i===1?" (previous rates)":"")+"</option>"}).join("");
 $("mon").addEventListener("change",function(e){setMonth(e.target.value)});
 $("q").addEventListener("input",function(e){query=e.target.value.trim().toLowerCase();render()});
 render();
