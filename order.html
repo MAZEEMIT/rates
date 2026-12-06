@@ -30,15 +30,20 @@ pre{white-space:pre-wrap;background:#fffef5;border:1px solid #e3dfb0;padding:10p
 <div class="row"><input type="file" id="f" accept=".txt,text/plain"><button id="go">Read order into Section 3</button><button class="alt" id="clr">Clear all</button></div>
 <textarea id="raw" placeholder="Paste order text here"></textarea></div>
 
-<div class="card"><b>2. Distributor</b>
+<div class="card"><b>2. Distribution</b> <span class="muted">(province, region and area)</span>
 <div class="row">
-<label>Pick from list<select id="dsel"></select></label>
-<label>Distribution<input id="dn" size="22"></label><label>City / area<input id="dc" size="14"></label>
+<label>Province<select id="rp"></select></label><label>Region<select id="rr"></select></label><label>Area<select id="ra"></select></label>
+<span id="asm" class="muted" style="align-self:center"></span></div>
+<div class="row" style="margin-top:6px">
+<label>Distribution in this selection<select id="dsel" style="min-width:260px"></select></label>
+<label>Code<input id="dcode" size="9" readonly placeholder="auto"></label></div>
+<div class="row" style="margin-top:6px">
+<label>Distribution name<input id="dn" size="24"></label><label>City / area (in message)<input id="dc" size="16"></label>
 <label>Manager<input id="dm" size="18"></label><label>Contact<input id="dp" size="14"></label>
-<label>Group heading<input id="dg" size="16" placeholder="Excellent Group"></label>
-<button class="alt" id="dsave">Save to list</button><button class="alt" id="ddel">Delete from list</button>
-</div>
-<p class="muted">The list is shared with AMSAL Desk (names and cities) and saved in this browser. <button class="alt sm" id="dexp">Export</button> <button class="alt sm" id="dimp">Import</button></p></div>
+<label>Group heading<input id="dg" size="16" placeholder="Excellent Group"></label></div>
+<div class="row" style="margin-top:8px"><button id="dsave">Save changes</button><button class="alt" id="dnew">Save as new distribution</button><button class="alt" id="ddel">Delete</button>
+<button class="alt sm" id="dexp">Export list</button><button class="alt sm" id="dimp">Import list</button></div>
+<p class="muted">Pick a distribution to edit it: change any field and press <b>Save changes</b> (the same entry is updated, its code stays). <b>Save as new</b> adds a separate distribution with its own code. Names can repeat, codes cannot. List is shared with AMSAL Desk and saved in this browser.</p><div id="dup" class="warn"></div></div>
 
 <div class="card"><b>3. Items</b> <label style="display:inline-flex;margin-left:12px">Price list <select id="mon"></select></label>
 <div class="panel noprint">
@@ -72,9 +77,20 @@ var $=function(i){return document.getElementById(i)};
 function ls(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v));return localStorage.getItem(k)!==null}catch(e){return false}}
 var nt;function notify(m,ok){var e=$("ntf");e.textContent=m;e.style.background=ok?"#1f7a46":"#b00020";e.style.display="block";clearTimeout(nt);nt=setTimeout(function(){e.style.display="none"},ok?5000:8000)}
-var mon=MK[0],CT=ls("ord_ctn",{}),items=[],DB=[];
+var mon=MK[0],CT=ls("ord_ctn",{}),items=[],DB=[],curId=null,REG=AD.regions||[];
+var AREAS=[];REG.forEach(function(r){r.areas.forEach(function(a){AREAS.push({province:r.province,region:r.region,name:a.name,code:a.code,asm:a.asm||r.asm})})});
+function cmp(s){return String(s||"").toLowerCase().replace(/[^a-z]/g,"").replace(/aa/g,"a").replace(/^dikhan$/,"dikhan")}
+function areaByName(n){var c=cmp(n);if(!c)return null;var r=null;AREAS.forEach(function(a){if(cmp(a.name)===c)r=a});if(!r)AREAS.forEach(function(a){var ca=cmp(a.name);if(!r&&c.length>3&&(c.indexOf(ca)>-1||ca.indexOf(c)>-1))r=a});return r}
+function uid(){return "d"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function nextCode(area){var a=areaByName(area),pre=a?a.code:"UNA",mx=0;DB.forEach(function(d){var m=String(d.code||"").match(/^([A-Z]+)-(\d+)$/);if(m&&m[1]===pre&&+m[2]>mx)mx=+m[2]});return pre+"-"+("0"+(mx+1)).slice(-2)}
+function fixDB(){DB.forEach(function(d){if(!d.id)d.id=uid();if(!d.area){var a=areaByName(d.city);d.area=a?a.name:""}else{var a2=areaByName(d.area);if(a2)d.area=a2.name}});
+  DB.forEach(function(d){if(!d.code||DB.some(function(x){return x!==d&&x.code===d.code})){d.code=nextCode(d.area)}})}
 function loadDB(){var m=ls("ord_db",null);DB=m&&m.length?m:JSON.parse(JSON.stringify(AD.distributors));
-  var d=ls("amsal_desk_db_v1",null);if(d&&d.dists)d.dists.forEach(function(x){if(!DB.some(function(y){return y.name.toLowerCase()===x.name.toLowerCase()}))DB.push({name:x.name.toUpperCase(),city:(x.city||"").toUpperCase(),mgr:"",tel:x.phone||"",group:/^excellent/i.test(x.group||"")?"ex":/^elegant/i.test(x.group||"")?"el":"",spo:(x.spos&&x.spos[0]&&x.spos[0].name)||""})})}
+  DB.forEach(function(d){if(!d.code){var s=AD.distributors.filter(function(x){return x.name.toLowerCase()===d.name.toLowerCase()})[0];if(s){d.code=s.code;if(!d.area)d.area=s.area}}});
+  // seed entries missing from a saved list (by code)
+  AD.distributors.forEach(function(s){if(!DB.some(function(x){return x.code===s.code||x.name.toLowerCase()===s.name.toLowerCase()}))DB.push(JSON.parse(JSON.stringify(s)))});
+  var d=ls("amsal_desk_db_v1",null);if(d&&d.dists)d.dists.forEach(function(x){if(!DB.some(function(y){return y.name.toLowerCase()===x.name.toLowerCase()}))DB.push({name:x.name.toUpperCase(),city:(x.city||"").toUpperCase(),mgr:"",tel:x.phone||"",group:/^excellent/i.test(x.group||"")?"ex":/^elegant/i.test(x.group||"")?"el":"",spo:(x.spos&&x.spos[0]&&x.spos[0].name)||""})});
+  fixDB();sv("ord_db",DB)}
 function rowsOf(g){var d=MD[mon];return g==="el"?d.EL:g==="ex"?d.EXM:d.SF.concat(d.SA)}
 function list(){var o=[];["el","ex","sv"].forEach(function(g){rowsOf(g).forEach(function(r){o.push({g:g,n:r[0],p:r[1],dp:r[3],disc:!!r[6],k:r[0]+"|"+r[1]})})});return o}
 function lookup(k){var r=null;list().forEach(function(x){if(x.k===k)r=x});return r}
@@ -98,14 +114,13 @@ function best(txt){
   return {item:sc[0][1],score:sc[0][0],clear:sc[0][0]>=.62&&(sc[0][0]-sc[1][0]>=.08)&&!sc[0][2]};
 }
 var CITIES=["BAHAWALPUR","KHANPUR","RAHIM YAR KHAN","SADIQ ABAD","SAHIWAL","MULTAN","LAHORE","FAISALABAD","BAHAWALNAGAR","LODHRAN","VEHARI","DERA GHAZI KHAN","MUZAFFARGARH","LAYYAH","RAJANPUR","OKARA","PAKPATTAN","SARGODHA","GUJRANWALA","SIALKOT","PESHAWAR","ISLAMABAD","RAWALPINDI","KARACHI","HYDERABAD","QUETTA","HASILPUR","YAZMAN","LIAQUATPUR","AHMEDPUR EAST","CHISHTIAN","HAROONABAD"];
-function splitDist(s){s=s.replace(/\s+/g," ").trim();var city="",m=s.match(/^(.*?)\s*\(\s*([^)]*?)\.?\s*\)\s*\.?$/);
+function areaExact(t){var c=cmp(t);if(!c)return null;var r=null;AREAS.forEach(function(a){if(cmp(a.name)===c)r=a});return r}
+function splitDist(s){s=s.replace(/\s+/g," ").trim();var m=s.match(/^(.*?)\s*\(\s*([^)]*?)\.?\s*\)\s*\.?$/);
   if(m&&m[1]){return {name:m[1].trim(),city:m[2].trim()}}
-  s=s.replace(/\.$/,"");var all=CITIES.concat(DB.map(function(d){return d.city}).filter(Boolean)),n=norm(s),bestc="";
-  all.forEach(function(c){var nc=norm(c);if(nc&&(n===nc||n.slice(-nc.length-1)===" "+nc)&&nc.length>norm(bestc).length)bestc=c});
-  if(bestc){var k=norm(bestc).length;var cut=n.length-k;var raw=s;
-    // cut original text by word count
-    var cw=norm(bestc).split(" ").length,ws=s.split(/\s+/);var nm=ws.slice(0,Math.max(ws.length-cw,0)).join(" ");var ct=ws.slice(Math.max(ws.length-cw,0)).join(" ");
-    if(!nm){nm=s;ct=""}return {name:nm,city:ct}}
+  s=s.replace(/\.+$/,"");var ws=s.split(/\s+/);
+  for(var k=Math.min(4,ws.length-1);k>=1;k--){var tail=ws.slice(ws.length-k).join(" ");if(areaExact(tail))return {name:ws.slice(0,ws.length-k).join(" "),city:tail}}
+  var all=CITIES.concat(DB.map(function(d){return d.city}).filter(Boolean));
+  for(var k2=Math.min(4,ws.length-1);k2>=1;k2--){var t2=ws.slice(ws.length-k2).join(" ");if(all.some(function(c){return cmp(c)===cmp(t2)}))return {name:ws.slice(0,ws.length-k2).join(" "),city:t2}}
   return {name:s,city:""}}
 function parseOrder(txt){
   var lines=txt.split(/\r?\n/),hdr={},out=[],grp=null,slots=[],gseen=[];
@@ -187,26 +202,56 @@ function message(T){
     L.push("THANKS");
   if($("amt").value==="1"){L.push("");["el","ex","sv"].forEach(function(k){if(T[k])L.push(GN[k]+" net: Rs. "+fm(T[k]*(1-DISC[k])))})}
   return L.join("\n")}
-function fillD(d){$("dn").value=d.name||"";$("dc").value=d.city||"";$("dm").value=d.mgr||"";$("dp").value=d.tel||"";$("dg").value=d.group?GN[d.group]:""}
-function dsel(){var h='<option value="">— new / typed —</option>';DB.forEach(function(d,i){h+='<option value="'+i+'">'+d.name+' ('+d.city+')</option>'});$("dsel").innerHTML=h}
-$("dsel").onchange=function(){if($("dsel").value!=="")fillD(DB[+$("dsel").value]);recalc()};
-$("dsave").onclick=function(){var d={name:$("dn").value.trim(),city:$("dc").value.trim(),mgr:$("dm").value.trim(),tel:$("dp").value.trim(),group:{"Elegant Group":"el","Excellent Group":"ex","Sellvis HealthCare":"sv"}[$("dg").value]||"",spo:""};
+function fillD(d){$("dn").value=d.name||"";$("dc").value=d.city||"";$("dm").value=d.mgr||"";$("dp").value=d.tel||"";$("dg").value=d.group?GN[d.group]:"";$("dcode").value=d.code||""}
+function fillRP(){var ps=[];AREAS.forEach(function(a){if(ps.indexOf(a.province)<0)ps.push(a.province)});var v=$("rp").value;$("rp").innerHTML='<option value="">All provinces</option>'+ps.map(function(p){return '<option>'+p+'</option>'}).join("");$("rp").value=v}
+function fillRR(){var rs=[];AREAS.forEach(function(a){if((!$("rp").value||a.province===$("rp").value)&&rs.indexOf(a.region)<0)rs.push(a.region)});var v=$("rr").value;$("rr").innerHTML='<option value="">All regions</option>'+rs.map(function(p){return '<option>'+p+'</option>'}).join("");$("rr").value=rs.indexOf(v)>-1?v:""}
+function fillRA(){var v=$("ra").value;var as=AREAS.filter(function(a){return(!$("rp").value||a.province===$("rp").value)&&(!$("rr").value||a.region===$("rr").value)});$("ra").innerHTML='<option value="">All areas</option>'+as.map(function(a){return '<option>'+a.name+'</option>'}).join("")+(DB.some(function(d){return !areaByName(d.area)})?'<option value="?">Unassigned</option>':"");$("ra").value=as.some(function(a){return a.name===v})||v==="?"?v:""}
+function inSel(d){var a=areaByName(d.area);if($("ra").value==="?")return !a;if($("ra").value)return a&&a.name===$("ra").value;if($("rr").value)return a&&a.region===$("rr").value;if($("rp").value)return a&&a.province===$("rp").value;return true}
+function dsel(){var L=DB.filter(inSel).sort(function(a,b){return (a.area||"~").localeCompare(b.area||"~")||a.name.localeCompare(b.name)}),h='<option value="">— new / typed —</option>',last=null;
+  L.forEach(function(d){if(d.area!==last){if(last!==null)h+="</optgroup>";h+='<optgroup label="'+(d.area||"Unassigned")+'">';last=d.area}h+='<option value="'+d.id+'">['+d.code+'] '+d.name+'</option>'});if(last!==null)h+="</optgroup>";
+  $("dsel").innerHTML=h;dupHint();if(curId&&L.some(function(d){return d.id===curId}))$("dsel").value=curId}
+function showAsm(){var a=areaByName($("ra").value),txt="";if(a)txt="ASM: "+a.asm;else if($("rr").value){var r=REG.filter(function(x){return x.region===$("rr").value})[0];if(r)txt="ASM: "+r.asm+(r.areas.some(function(x){return x.asm})?" (some areas looked after directly by SM)":"")}$("asm").textContent=txt}
+function dupHint(){var out=[];for(var x=0;x<DB.length;x++)for(var y=x+1;y<DB.length;y++){var A=DB[x],B=DB[y],f=cmp(A.name.split(" ")[0]);if((A.area||"")===(B.area||"")&&f.length>3&&f===cmp(B.name.split(" ")[0]))out.push("["+A.code+"] "+A.name+"  and  ["+B.code+"] "+B.name+" ("+(A.area||"no area")+")")}
+  var e=$("dup");if(e)e.innerHTML=out.length?"Possible duplicates: "+out.join("; ")+". Open the wrong one and press Delete.":""}
+function refreshSel(){fillRP();fillRR();fillRA();dsel();showAsm();dupHint()}
+function selectDist(d){curId=d.id;var a=areaByName(d.area);if(a){$("rp").value=a.province;fillRR();$("rr").value=a.region;fillRA();$("ra").value=a.name}else{$("rp").value="";fillRR();fillRA();$("ra").value="?"}dsel();$("dsel").value=d.id;showAsm();fillD(d)}
+$("rp").onchange=function(){fillRR();fillRA();dsel();showAsm()};
+$("rr").onchange=function(){fillRA();dsel();showAsm()};
+$("ra").onchange=function(){dsel();showAsm();var a=areaByName($("ra").value);if(!curId&&a&&!$("dc").value)$("dc").value=a.name.toUpperCase()};
+$("dsel").onchange=function(){var d=DB.find(function(x){return x.id===$("dsel").value});if(d)selectDist(d);else{curId=null;$("dcode").value=""}recalc()};
+function curRec(){var g={"Elegant Group":"el","Excellent Group":"ex","Sellvis HealthCare":"sv"}[$("dg").value]||"";return {name:$("dn").value.trim(),city:$("dc").value.trim(),mgr:$("dm").value.trim(),tel:$("dp").value.trim(),group:g}}
+function areaFor(d){var a=areaByName($("ra").value&&$("ra").value!=="?"?$("ra").value:"")||areaByName(d.city);return a?a.name:""}
+function dupOf(name,area,self){var n=cmp(name.split(" ")[0]);return DB.find(function(x){return x.id!==self&&(x.area||"")===area&&(cmp(x.name)===cmp(name)||(n&&cmp(x.name.split(" ")[0])===n&&n.length>3))})}
+$("dsave").onclick=function(){var d=curRec();
   if(!d.name){notify("NOT SAVED: type the distribution name first.",false);return}
   if(!d.city){notify("NOT SAVED: type the city / area.",false);return}
-  var i=DB.findIndex(function(x){return x.name.toLowerCase()===d.name.toLowerCase()}),upd=i>-1;if(upd){d.spo=DB[i].spo;DB[i]=d}else DB.push(d);
-  if(!sv("ord_db",DB)){if(!upd)DB.pop();notify("NOT SAVED: this browser blocked storage. Use Export to keep the list.",false);return}
-  dsel();$("dsel").value=String(DB.findIndex(function(x){return x.name===d.name}));
-  notify((upd?"UPDATED: ":"SAVED: ")+d.name+" ("+d.city+"). List now has "+DB.length+" distributions.",true)};
-$("ddel").onclick=function(){if($("dsel").value===""){notify("Pick a distribution from the list to delete.",false);return}var nm=DB[+$("dsel").value].name;if(!confirm("Delete "+nm+"?"))return;DB.splice(+$("dsel").value,1);notify(sv("ord_db",DB)?"DELETED: "+nm:"NOT DELETED: browser blocked storage.",true);dsel()};
-$("dexp").onclick=function(){var a=document.createElement("a");a.href="data:application/json,"+encodeURIComponent(JSON.stringify(DB,null,1));a.download="distributors.json";a.click()};
-$("dimp").onclick=function(){var i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=function(){var r=new FileReader();r.onload=function(){try{DB=JSON.parse(r.result);sv("ord_db",DB);dsel();notify("IMPORTED "+DB.length+" distributions.",true)}catch(e){notify("NOT IMPORTED: bad file.",false)}};r.readAsText(i.files[0])};i.click()};
+  if(!curId){$("dnew").onclick();return}
+  var i=DB.findIndex(function(x){return x.id===curId});if(i<0){$("dnew").onclick();return}
+  var old=JSON.stringify(DB[i]),area=areaFor(d)||DB[i].area;
+  Object.keys(d).forEach(function(k){DB[i][k]=d[k]});DB[i].area=area;
+  if(!sv("ord_db",DB)){DB[i]=JSON.parse(old);notify("NOT SAVED: this browser blocked storage. Use Export list to keep it.",false);return}
+  selectDist(DB[i]);notify("UPDATED: "+DB[i].name+" ["+DB[i].code+"]. Same entry changed, no new entry made.",true)};
+$("dnew").onclick=function(){var d=curRec();
+  if(!d.name){notify("NOT SAVED: type the distribution name first.",false);return}
+  if(!d.city){notify("NOT SAVED: type the city / area.",false);return}
+  d.area=areaFor(d);if(!d.area){notify("NOT SAVED: pick the Area above (the city text did not match any area).",false);return}
+  var du=dupOf(d.name,d.area,null);
+  if(du){if(confirm("Similar distribution already exists in "+d.area+": "+du.name+" ["+du.code+"].\n\nOK = update THAT entry with these details (no new entry).\nCancel = save as a separate new distribution.")){Object.keys(d).forEach(function(k){du[k]=d[k]});du.area=d.area;if(!sv("ord_db",DB)){notify("NOT SAVED: browser blocked storage.",false);return}selectDist(du);notify("UPDATED existing: "+du.name+" ["+du.code+"].",true);return}}
+  d.id=uid();d.spo="";d.code=nextCode(d.area);DB.push(d);
+  if(!sv("ord_db",DB)){DB.pop();notify("NOT SAVED: this browser blocked storage. Use Export list to keep it.",false);return}
+  selectDist(d);notify("SAVED NEW: "+d.name+" ["+d.code+"] in "+d.area+". List has "+DB.length+" distributions.",true)};
+$("ddel").onclick=function(){var d=DB.find(function(x){return x.id===curId});if(!d){notify("Pick a distribution from the list first, then Delete.",false);return}
+  if(!confirm("Delete "+d.name+" ["+d.code+"]? The code is not reused for another name.")){return}
+  DB.splice(DB.indexOf(d),1);curId=null;fillD({});dsel();notify(sv("ord_db",DB)?"DELETED: "+d.name+" ["+d.code+"]":"NOT DELETED: browser blocked storage.",true)};
+$("dexp").onclick=function(){var a=document.createElement("a");a.href="data:application/json,"+encodeURIComponent(JSON.stringify(DB,null,1));a.download="distributions.json";a.click()};
+$("dimp").onclick=function(){var i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=function(){var r=new FileReader();r.onload=function(){try{var x=JSON.parse(r.result);if(!Array.isArray(x))throw 1;DB=x;fixDB();sv("ord_db",DB);curId=null;refreshSel();notify("IMPORTED "+DB.length+" distributions.",true)}catch(e){notify("NOT IMPORTED: bad file.",false)}};r.readAsText(i.files[0])};i.click()};
 function readText(){var txt=$("raw").value;if(!txt.trim()){return -1}
   var o=parseOrder(txt),h=o.hdr,d=h.match,before=items.length,n=addParsed(o.rows);
-  if(d){fillD(d);$("dsel").value=DB.indexOf(d)}else{$("dsel").value="";if(h.dist){$("dn").value=h.dist}if(h.city)$("dc").value=h.city}
+  if(d){selectDist(d)}else{curId=null;$("dcode").value="";if(h.dist){$("dn").value=h.dist}if(h.city){$("dc").value=h.city;var ar=areaByName(h.city);if(ar){$("rp").value=ar.province;fillRR();$("rr").value=ar.region;fillRA();$("ra").value=ar.name;dsel();showAsm()}}}
   if(h.mgr)$("dm").value=h.mgr;if(h.tel)$("dp").value=h.tel;
   if(h.groups&&h.groups.length===1)$("dg").value=GN[h.groups[0]];
   var dup=o.rows.length-n;
-  notify("Read "+o.rows.length+" lines: "+n+" added"+(dup>0?", "+dup+" repeated line(s) skipped":"")+(h.dist?". Distribution: "+h.dist+(h.city?" / "+h.city:""):"")+(d?" (found in list)":h.dist?" (new: press Save to list)":""),true);
+  notify("Read "+o.rows.length+" lines: "+n+" added"+(dup>0?", "+dup+" repeated line(s) skipped":"")+(h.dist?". Distribution: "+h.dist+(h.city?" / "+h.city:""):"")+(d?" (found in list: ["+d.code+"])":h.dist?" (new: press Save as new distribution)":""),true);
   render();return n}
 $("go").onclick=function(){if(readText()===-1)alert("Section 1 is empty. Paste or upload an order, or load whole groups in Section 3.")};
 $("lt").onclick=$("go").onclick;
@@ -236,7 +281,8 @@ T.addEventListener("click",function(e){var el=e.target,f=el.dataset&&el.dataset.
   if(f==="hold"){it.hold=!it.hold;render()}else if(f==="del"){items.splice(i,1);render()}
   else if(f==="inc"||f==="dec"){var v=qn(it)+(f==="inc"?1:-1);if(v<0)v=0;it.n=v?String(v):"";var inp=document.querySelector('input.q[data-i="'+i+'"]');if(inp)inp.value=it.n;recalc()}});
 function handoff(){var h=ls("amsal_handoff",null);if(!h)return;try{localStorage.removeItem("amsal_handoff")}catch(e){}
-  var d=DB.find(function(x){return x.name.toLowerCase()===String(h.name||"").toLowerCase()})||{name:h.name,city:h.city||"",mgr:h.mgr||"",tel:h.tel||"",group:h.group||""};
-  fillD(d);if(h.groups&&h.groups.length){h.groups.forEach(function(g){var c=document.querySelector('.gck[value="'+g+'"]');if(c)c.checked=true});addGroups(h.groups)}}
-loadDB();dsel();fillMon();handoff();render();
+  var d=DB.find(function(x){return x.name.toLowerCase()===String(h.name||"").toLowerCase()});
+  if(d)selectDist(d);else{fillD({name:h.name,city:h.city||"",mgr:h.mgr||"",tel:h.tel||"",group:""})}
+  if(h.groups&&h.groups.length){h.groups.forEach(function(g){var c=document.querySelector('.gck[value="'+g+'"]');if(c)c.checked=true});addGroups(h.groups)}}
+loadDB();refreshSel();fillMon();handoff();render();
 </script></body></html>

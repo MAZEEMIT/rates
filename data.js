@@ -314,50 +314,155 @@ BS:[
 ],
 },
 },
+regions:[
+ {
+  "province": "South Punjab",
+  "region": "Multan",
+  "asm": "Shuja Lodhi",
+  "areas": [
+   {
+    "name": "Multan",
+    "code": "MUL"
+   },
+   {
+    "name": "D.G Khan",
+    "code": "DGK"
+   },
+   {
+    "name": "Layyah",
+    "code": "LAY"
+   },
+   {
+    "name": "Alipur",
+    "code": "ALP"
+   },
+   {
+    "name": "Sahiwal",
+    "code": "SWL",
+    "asm": "Ch. Mushtaq Ahmad (SM, direct)"
+   },
+   {
+    "name": "Faisalabad",
+    "code": "FSD",
+    "asm": "Ch. Mushtaq Ahmad (SM, direct)"
+   }
+  ]
+ },
+ {
+  "province": "South Punjab",
+  "region": "Bahawalpur",
+  "asm": "Muhammad Azeem",
+  "areas": [
+   {
+    "name": "Bahawalpur",
+    "code": "BWP"
+   },
+   {
+    "name": "Khanpur",
+    "code": "KPR"
+   },
+   {
+    "name": "Sadiq Abad",
+    "code": "SDK"
+   },
+   {
+    "name": "Rahim Yar Khan",
+    "code": "RYK"
+   },
+   {
+    "name": "Burewala",
+    "code": "BRW"
+   }
+  ]
+ },
+ {
+  "province": "Khyber Pakhtunkhwa (KPK)",
+  "region": "D.I Khan",
+  "asm": "Hussain",
+  "areas": [
+   {
+    "name": "D.I Khan",
+    "code": "DIK"
+   },
+   {
+    "name": "Bhakkar",
+    "code": "BKR"
+   },
+   {
+    "name": "Bannu",
+    "code": "BNU"
+   },
+   {
+    "name": "Khushab",
+    "code": "KSB"
+   },
+   {
+    "name": "Mianwali",
+    "code": "MWL"
+   },
+   {
+    "name": "Sargodha",
+    "code": "SGD"
+   }
+  ]
+ }
+],
 distributors:[
  {
+  "code": "BWP-01",
   "name": "MARWA ENTERPRISES",
   "city": "BAHAWALPUR",
+  "area": "Bahawalpur",
   "mgr": "",
   "tel": "",
   "group": "el",
   "spo": "M Khalid"
  },
  {
+  "code": "BWP-02",
   "name": "M ALI TRADERS",
   "city": "BAHAWALPUR",
+  "area": "Bahawalpur",
   "mgr": "Mr.LATIF ABBASI",
   "tel": "03110183212",
   "group": "ex",
   "spo": "M Khalid"
  },
  {
+  "code": "KPR-01",
   "name": "EMAAN MEDICINE & SURGICAL",
   "city": "KHANPUR",
+  "area": "Khanpur",
   "mgr": "",
   "tel": "03053102000",
   "group": "ex",
   "spo": "M Iftikhar"
  },
  {
+  "code": "RYK-01",
   "name": "TARIQ AZIZ PHARMA",
   "city": "RAHIM YAR KHAN",
+  "area": "Rahim Yar Khan",
   "mgr": "",
   "tel": "",
   "group": "el",
   "spo": "M Shareef"
  },
  {
+  "code": "SDK-01",
   "name": "HAMZA MEDICINE DISTRIBUTION",
   "city": "SADIQ ABAD",
+  "area": "Sadiq Abad",
   "mgr": "",
   "tel": "",
   "group": "",
   "spo": "M Parvaiz"
  },
  {
+  "code": "SWL-01",
   "name": "MZ SONS ENTERPRISES",
   "city": "SAHIWAL",
+  "area": "Sahiwal",
   "mgr": "",
   "tel": "",
   "group": "",
