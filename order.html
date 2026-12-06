@@ -22,7 +22,15 @@ pre{white-space:pre-wrap;background:#fffef5;border:1px solid #e3dfb0;padding:10p
 #bar{position:fixed;left:0;right:0;bottom:0;background:#0b3d52;color:#fff;padding:8px 14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;z-index:9;font-size:14px}
 #bar b{font-size:17px}
 .panel{background:#eef6fa;border:1px dashed #8fb5c7;border-radius:6px;padding:8px;margin:8px 0}
-@media print{.noprint,#bar{display:none!important}body{background:#fff}.card{box-shadow:none}}
+#rep{display:none}
+.mcard{border:1px solid #e3dfb0;border-radius:8px;margin:8px 0;background:#fffef5}.mcard h4{margin:0;padding:6px 10px;background:#f5f0c8;border-radius:8px 8px 0 0;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mcard h4 span{flex:1}.mcard pre{border:0;margin:0;background:none}
+@media print{body>*:not(#rep){display:none!important}#rep{display:block!important}body{background:#fff;padding:0}
+.rp{page-break-after:always;font:12px/1.4 Arial,sans-serif;color:#000}.rp:last-child{page-break-after:auto}
+.rh{display:flex;gap:12px;align-items:center;border-bottom:2px solid #0b5c7a;padding-bottom:8px;margin-bottom:8px}.rh img{height:60px}.rh .t{flex:1}.rh .t b{font-size:16px;display:block}
+.ri{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin:6px 0 10px;font-size:12px}.ri div span{color:#555}
+.rp table{width:100%;border-collapse:collapse;font-size:11.5px}.rp th,.rp td{border:1px solid #999;padding:3px 5px;text-align:left}.rp th{background:#e8eef2}.rp td.n,.rp th.n{text-align:right}
+.rp .tt td{font-weight:700;background:#f2f2f2}.rp .lo{margin-top:10px;font-size:11px}.rp .sg{margin-top:28px;display:flex;justify-content:space-between;font-size:11px}.rp .sg div{border-top:1px solid #000;width:30%;text-align:center;padding-top:3px}}
+@page{size:A4;margin:10mm}
 </style></head><body><style>.amnav{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:#0b3d52;padding:6px 10px;font:600 13px Segoe UI,Arial,sans-serif}.amnav b{color:#fff;margin-right:10px}.amnav a,.amnav span{color:#cfe6ef;text-decoration:none;padding:5px 10px;border-radius:5px}.amnav a:hover{background:#14607f}.amnav a.on{background:#fff;color:#0b3d52}.amnav span{opacity:.5}@media print{.amnav{display:none!important}}</style><nav class="amnav"><b>A.M.S.A.L</b><a href="index.html">Price list & bonus scheme</a><a href="order.html" class="on">Gen Order</a><a href="bonus.html">Claim calculator (login)</a><a href="desk.html">SSR &amp; Vouchers (Desk)</a></nav>
 <main>
 <div class="card noprint"><b>1. Feed the order</b> <span class="muted">(optional)</span>
@@ -64,9 +72,11 @@ pre{white-space:pre-wrap;background:#fffef5;border:1px solid #e3dfb0;padding:10p
 <div class="card"><b>4. Totals</b><table id="tt"></table></div>
 <div class="card"><b>5. Message</b>
 <label style="margin-bottom:6px"><span>Show amounts in message</span><select id="amt"><option value="0">No (names and quantities only)</option><option value="1">Yes</option></select></label>
-<pre id="msg"></pre>
-<div class="row noprint"><button id="cp">Copy message</button><button class="alt" id="pr">Print</button></div></div>
+<div id="msgs"></div>
+<div class="row noprint" style="margin-top:8px"><button id="exall">Export all as one .txt</button><button class="alt" id="pr">Print report</button></div>
+</div></div>
 </main>
+<div id="rep"></div>
 <div id="ntf" style="display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);color:#fff;padding:10px 16px;border-radius:8px;z-index:20;box-shadow:0 2px 8px #0005;max-width:92vw;font-weight:600"></div>
 <div id="bar"><span>Products: <b id="bn">0</b></span><span>Total: <b id="bg">0</b></span><span>Less discount: <b id="bd">0</b></span><span>Final amount: <b id="bf">0</b></span></div>
 <script src="data.js"></script>
@@ -190,18 +200,55 @@ function recalc(){
   ["el","ex","sv"].forEach(function(g){if(!T[g])return;var d=T[g]*DISC[g];gt+=T[g];gd+=d;t+='<tr><td>'+GN[g]+'</td><td class="n">'+fm(T[g])+'</td><td class="n">-'+fm(d)+' ('+DISC[g]*100+'%)</td><td class="n">'+fm(T[g]-d)+'</td></tr>'});
   t+='<tr class="tot"><td colspan="3">Final amount</td><td class="n">'+fm(gt-gd)+'</td></tr>';$("tt").innerHTML=t;
   $("bn").textContent=cnt;$("bg").textContent=fm(gt);$("bd").textContent="-"+fm(gd);$("bf").textContent=fm(gt-gd);
-  $("msg").textContent=message(T)}
+  drawMsgs(T)}
 function qtxt(it){var q=qn(it);return it.ctn?q+(q>1?" ctns":" ctn"):String(q)}
-function message(T){
-  var g=$("dg").value||"",nm=(($("dn").value||"DISTRIBUTION")+" "+($("dc").value||"")).trim().replace(/\.$/,"")+".";
-  var L=["Dear A.O.A. kindly Despatch following products to",nm,"",$("dm").value||"",$("dp").value||"",""];
-  var by={el:[],ex:[],sv:[]},unk=[];
+function msgHead(){var nm=(($("dn").value||"DISTRIBUTION")+" "+($("dc").value||"")).trim().replace(/\.$/,"")+".";return ["Dear A.O.A. kindly Despatch following products to",nm,"",$("dm").value||"",$("dp").value||"",""]}
+function buildMsgs(T){
+  var by={el:[],ex:[],sv:[]};
   items.forEach(function(it){if(it.hold||!qn(it))return;var p=lookup(it.key);if(!p||p.disc)return;by[p.g].push(p.n+" "+p.p+" = "+qtxt(it)+(it.review?" (review)":""))});
-  var gs=ORD.filter(function(k){return by[k].length}),multi=gs.length>1;
-  gs.forEach(function(k){L.push("("+((multi||!g?GN[k]:g).toUpperCase())+")","");by[k].forEach(function(x){L.push(x)});L.push("")});
-    L.push("THANKS");
-  if($("amt").value==="1"){L.push("");["el","ex","sv"].forEach(function(k){if(T[k])L.push(GN[k]+" net: Rs. "+fm(T[k]*(1-DISC[k])))})}
-  return L.join("\n")}
+  var gs=ORD.filter(function(k){return by[k].length}),g=$("dg").value||"",out=[];
+  gs.forEach(function(k){var L=msgHead();L.push("("+((gs.length===1&&g?g:GN[k]).toUpperCase())+")","");by[k].forEach(function(x){L.push(x)});L.push("","THANKS");
+    if($("amt").value==="1"&&T[k]){L.push("","Net: Rs. "+fm(T[k]*(1-DISC[k])))}
+    out.push({k:k,text:L.join("\n")})});
+  return out}
+var MS=[];
+function drawMsgs(T){MS=buildMsgs(T);var h="";
+  if(!MS.length)h='<p class="muted">No products with a quantity yet. Messages appear here, one per group.</p>';
+  MS.forEach(function(m,i){h+='<div class="mcard"><h4><span>Message '+(i+1)+' of '+MS.length+' - '+GN[m.k]+'</span><button class="sm" data-m="'+i+'" data-a="cp">Copy</button><button class="alt sm" data-m="'+i+'" data-a="ex">Export .txt</button></h4><pre></pre></div>'});
+  var box=$("msgs");box.innerHTML=h;[].slice.call(box.querySelectorAll("pre")).forEach(function(p,i){p.textContent=MS[i].text})}
+function safe(s){return String(s||"order").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"")||"order"}
+function stamp(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function dl(name,text){var b=new Blob(["\uFEFF"+text.replace(/\r?\n/g,"\r\n")],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},600)}
+function expOne(i){var m=MS[i];dl(safe($("dn").value)+"_"+safe(GN[m.k])+"_"+stamp()+".txt",m.text);notify("Exported "+safe($("dn").value)+"_"+safe(GN[m.k])+"_"+stamp()+".txt",true)}
+$("msgs").addEventListener("click",function(e){var el=e.target,a=el.dataset&&el.dataset.a;if(!a)return;var i=+el.dataset.m;
+  if(a==="ex")expOne(i);else if(a==="cp")navigator.clipboard.writeText(MS[i].text).then(function(){el.textContent="Copied";setTimeout(function(){el.textContent="Copy"},1500)})});
+$("exall").onclick=function(){if(!MS.length){notify("Nothing to export yet: enter quantities first.",false);return}
+  dl(safe($("dn").value)+"_orders_"+stamp()+".txt",MS.map(function(m){return m.text}).join("\n\n----------------------------------------\n\n"));notify("Exported "+MS.length+" message(s) in one .txt file.",true)};
+function esc2(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function reportHTML(){
+  var d=DB.find(function(x){return x.id===curId})||{},ar=areaByName(($("ra").value&&$("ra").value!=="?")?$("ra").value:($("dc").value||d.area)),
+  by={el:[],ex:[],sv:[]},left=[];
+  items.forEach(function(it,i){var p=lookup(it.key),q=qn(it);
+    if(!p){if(it.raw||q)left.push((it.raw||"line "+(i+1))+" - not in price list");return}
+    if(p.disc){if(it.raw||q)left.push(p.n+" "+p.p+" - discontinued");return}
+    if(!q)return;if(it.hold){left.push(p.n+" "+p.p+" = "+qtxt(it)+" - on hold");return}
+    by[p.g].push({it:it,p:p})});
+  var gs=ORD.filter(function(k){return by[k].length});if(!gs.length)return "";
+  var info='<div class="ri"><div><span>Distribution: </span><b>'+esc2($("dn").value)+'</b></div><div><span>Code: </span>'+esc2($("dcode").value||"not saved")+'</div>'+
+    '<div><span>City / area: </span>'+esc2($("dc").value)+'</div><div><span>Region: </span>'+esc2(ar?ar.region+" ("+ar.province+")":"")+'</div>'+
+    '<div><span>Manager: </span>'+esc2($("dm").value)+'</div><div><span>Contact: </span>'+esc2($("dp").value)+'</div>'+
+    '<div><span>ASM: </span>'+esc2(ar?ar.asm:"")+'</div><div><span>Price list: </span>'+esc2(MD[mon].label)+'</div></div>';
+  var h="";
+  gs.forEach(function(k,gi){var tot=0,rows="",n=0;
+    by[k].forEach(function(r){n++;var u=unitsOf(r.it),amt=(u&&r.p.dp!=null)?u*r.p.dp:null;if(amt!=null)tot+=amt;
+      rows+='<tr><td>'+n+'</td><td>'+esc2(r.p.n)+(r.it.review?" (review)":"")+'</td><td>'+esc2(r.p.p)+'</td><td class="n">'+esc2(qtxt(r.it))+'</td><td class="n">'+(u?fm(u):"")+'</td><td class="n">'+(r.p.dp!=null?fm(r.p.dp):"")+'</td><td class="n">'+(amt!=null?fm(amt):(r.it.ctn?"set units/ctn":""))+'</td></tr>'});
+    var dsc=tot*DISC[k];
+    h+='<div class="rp"><div class="rh"><img src="'+(k==="sv"?AD.logos.sellvis:AD.logos.beon)+'" alt=""><div class="t"><b>'+(k==="sv"?"Sellvis HealthCare":"Beon Life Health Care - Millennium Laboratories")+'</b>Order: '+GN[k]+'</div><div>Date: '+stamp()+'<br>Page '+(gi+1)+' of '+gs.length+'</div></div>'+info+
+    '<table><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">Qty</th><th class="n">Units</th><th class="n">DP</th><th class="n">Amount</th></tr></thead><tbody>'+rows+
+    '<tr class="tt"><td colspan="6" style="text-align:right">Total</td><td class="n">'+fm(tot)+'</td></tr><tr><td colspan="6" style="text-align:right">Less '+DISC[k]*100+'%</td><td class="n">-'+fm(dsc)+'</td></tr><tr class="tt"><td colspan="6" style="text-align:right">Net amount</td><td class="n">'+fm(tot-dsc)+'</td></tr></tbody></table>'+
+    (gi===gs.length-1&&left.length?'<div class="lo"><b>Left out of the order:</b><br>'+left.map(esc2).join("<br>")+'</div>':"")+
+    '<div class="sg"><div>Prepared by</div><div>Checked by</div><div>Approved by</div></div></div>'});
+  return h}
 function fillD(d){$("dn").value=d.name||"";$("dc").value=d.city||"";$("dm").value=d.mgr||"";$("dp").value=d.tel||"";$("dg").value=d.group?GN[d.group]:"";$("dcode").value=d.code||""}
 function fillRP(){var ps=[];AREAS.forEach(function(a){if(ps.indexOf(a.province)<0)ps.push(a.province)});var v=$("rp").value;$("rp").innerHTML='<option value="">All provinces</option>'+ps.map(function(p){return '<option>'+p+'</option>'}).join("");$("rp").value=v}
 function fillRR(){var rs=[];AREAS.forEach(function(a){if((!$("rp").value||a.province===$("rp").value)&&rs.indexOf(a.region)<0)rs.push(a.region)});var v=$("rr").value;$("rr").innerHTML='<option value="">All regions</option>'+rs.map(function(p){return '<option>'+p+'</option>'}).join("");$("rr").value=rs.indexOf(v)>-1?v:""}
@@ -267,8 +314,9 @@ $("amt").onchange=recalc;$("hide").onchange=render;
 $("holdall").onclick=function(){items.forEach(function(x){x.hold=true});render()};
 $("relall").onclick=function(){items.forEach(function(x){x.hold=false});render()};
 $("rmblank").onclick=function(){items=items.filter(function(x){return qn(x)||x.hold});render()};
-$("cp").onclick=function(){navigator.clipboard.writeText($("msg").textContent).then(function(){$("cp").textContent="Copied";setTimeout(function(){$("cp").textContent="Copy message"},1500)})};
-$("pr").onclick=function(){window.print()};
+$("pr").onclick=function(){var h=reportHTML();if(!h){notify("Nothing to print: enter quantities first.",false);return}
+  $("rep").innerHTML=h;var imgs=[].slice.call($("rep").querySelectorAll("img"));
+  Promise.all(imgs.map(function(im){return im.decode?im.decode().catch(function(){}):Promise.resolve()})).then(function(){window.print()})};
 var T=document.querySelector("#t");
 T.addEventListener("input",function(e){var el=e.target,i=el.dataset.i;if(i==null)return;
   if(el.dataset.f==="n"){items[i].n=el.value.replace(/[^\d.]/g,"");recalc()}
