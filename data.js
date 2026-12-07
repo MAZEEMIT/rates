@@ -468,6 +468,16 @@ distributors:[
   "tel": "",
   "group": "",
   "spo": "Saqlain"
+ },
+ {
+  "code": "BRW-01",
+  "name": "AZEEM MEDICINE COMPANY",
+  "city": "BUREWALA",
+  "area": "Burewala",
+  "mgr": "MR. TAQI SHAH",
+  "tel": "03136997911",
+  "group": "",
+  "spo": "Haris"
  }
 ]
 };
