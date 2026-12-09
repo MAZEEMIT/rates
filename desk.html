@@ -561,6 +561,37 @@ C.matchScheme = function (row, scheme, ov, prod) {
   return null;
 };
 
+/* ---- order suggestion (genorder SSR mode, rules from Azeem 2026-12-07) ---- */
+C.suggestQty = function (sold, closing, bonus) {
+  sold = Math.max(+sold || 0, 0); closing = Math.max(+closing || 0, 0); bonus = Math.max(+bonus || 0, 0);
+  let reg = 0;
+  if (sold > 0) reg = closing >= sold ? sold : Math.ceil(Math.round(sold * 11) / 100) * 10; // sold +10%, next 10 (66.67 -> 70)
+  return { reg, bonus, qty: reg + bonus };
+};
+C.suggestOrder = function (A) {
+  const by = {}, order = [], skipped = [];
+  A.rows.forEach(x => {
+    if (!(x.sold || x.closing || x.bonus || x.opening || x.purchase)) return;
+    const p = x.prod;
+    if (!p) { if (x.sold > 0 || x.bonus > 0) skipped.push({ name: x.name, why: 'not in price list' }); return; }
+    if (p.dp == null) { if (x.sold > 0 || x.bonus > 0) skipped.push({ name: p.name, why: 'not available (no DP)' }); return; }
+    if (/CALCIUM-C/i.test(p.name)) return;
+    const b = by[p.name] || (by[p.name] = { p, sold: 0, closing: 0, bonus: 0, gap: 0, noScheme: false }); if (b.p === p && order.indexOf(p.name) < 0) order.push(p.name);
+    b.sold += x.sold || 0; b.closing += x.closing || 0; if (x.bonus > 0) { b.bonus += x.bonus; if (!x.line) b.noScheme = true; } b.gap += x.gap || 0;
+  });
+  const lines = [], sellvis = [];
+  order.forEach(n => {
+    const b = by[n], s = C.suggestQty(b.sold, b.closing, b.bonus); if (s.qty <= 0) return;
+    const flags = [];
+    if (b.closing < 0) flags.push('negative stock, check');
+    if (b.gap) flags.push('stock gap ' + b.gap);
+    if (b.noScheme) flags.push('bonus not in scheme');
+    if (b.sold > 0 && s.qty > 3 * b.sold) flags.push('more than 3x sold');
+    (b.p.g === 'Sellvis' ? sellvis : lines).push({ name: n, g: b.p.g, sold: b.sold, closing: b.closing, bonus: b.bonus, reg: s.reg, sug: s.qty, qty: s.qty, flags });
+  });
+  return { lines, sellvis, skipped };
+};
+
 C.analyze = function (ssr, ctx) {
   const price = ctx.price || [], scheme = ctx.scheme || [], aliases = ctx.aliases || {}, ovs = ctx.overrides || {};
   const prof = ctx.profile || {};
@@ -958,7 +989,7 @@ function detail(rec) {
   if (sub === 'summary') {
     const v = rec.parsed.valueDiffs || [];
     body = `<div class="cards">
-      <div class="card"><div class="mut">Distributor</div><b>${esc(d.name || '')}</b><div class="mut">${esc(d.asm || '')} · ${esc(d.city || '')}</div><div style="margin-top:6px"><button class="pri" data-act="to_order" data-id="${rec.id}">Send to Gen Order</button></div></div>
+      <div class="card"><div class="mut">Distributor</div><b>${esc(d.name || '')}</b><div class="mut">${esc(d.asm || '')} · ${esc(d.city || '')}</div><div style="margin-top:6px"><button class="pri" data-act="to_order" data-id="${rec.id}">Send to Gen Order</button> <button data-act="sg_make" data-id="${rec.id}">Suggest order from SSR</button></div></div>
       <div class="card"><div class="mut">Period</div><b>${ddmmyyyy(rec.parsed.meta.from)} to ${ddmmyyyy(rec.parsed.meta.to)}</b><div class="mut">${rec.parsed.rows.length} products read</div></div>
       <div class="card"><div class="mut">Net sale (SSR)</div><b>Rs ${fmt(A.sale)}</b></div>
       <div class="card"><div class="mut">Bonus: printed total / product rows</div><b>${fmt(A.printedBonusVal)} / ${fmt(A.rowSum)}</b></div>
@@ -1473,6 +1504,38 @@ ACT.pr_bonus = el => {
   <p style="margin-top:14px">A.O.A Dear Distributors, Managers &amp; SPOs Company has announced Bonus schemes on mentioned products above to further enhance your Sale of month <span class="r-red">${C.monthName(pm)}</span>. Regards Chaudhry Mushtaq Ahmad. (SM)</p>`]);
 };
 
+/* ---- order draft from SSR (suggested numbers, then change, then final) ---- */
+function sugText(S) {
+  const L = [], c = {};
+  ['Excellent', 'Elegant'].forEach(g => { const a = S.lines.filter(x => x.g === g && x.qty > 0); if (!a.length) return; L.push(g); a.forEach(x => { L.push(x.name + ' = ' + x.qty); c[g] = c[g] || { n: 0, u: 0 }; c[g].n++; c[g].u += x.qty; }); L.push(''); });
+  const sv = S.sellvis.filter(x => x.qty > 0); if (sv.length) L.push('Sellvis needed (not in order): ' + sv.map(x => x.name + ' = ' + x.qty).join(', '));
+  const n = Object.keys(c).reduce((a, g) => a + c[g].n, 0), u = Object.keys(c).reduce((a, g) => a + c[g].u, 0);
+  L.push(n + ' products, ' + u + ' units: ' + Object.keys(c).map(g => c[g].n + ' ' + g + ' (' + c[g].u + ' units)').join(', '));
+  return L.join('\n').trim();
+}
+function viewSugg() {
+  const S = ui.sugg; if (!S) return '';
+  const head = `<h3>Order draft from SSR: ${esc(S.dist)} (${esc(ymLabel(S.ym))})</h3>`;
+  if (S.final) return `<div class="card">${head}<p class="mut">Final order. Held for your review: you send it yourself.</p><textarea id="sgout" class="msg tall">${esc(sugText(S))}</textarea>
+    <div class="row"><button data-act="sg_copy">Copy</button><button data-act="sg_back">Back to draft</button><button data-act="sg_close">Close</button></div></div>`;
+  const rows = ['Excellent', 'Elegant'].map(g => { const a = S.lines.filter(x => x.g === g); if (!a.length) return '';
+    return `<tr><th colspan="7">${g}</th></tr>` + a.map(x => { const i = S.lines.indexOf(x);
+      return `<tr><td>${esc(x.name)}${x.flags.length ? `<div class="mut">${esc(x.flags.join('; '))}</div>` : ''}</td><td class="n">${x.sold}</td><td class="n">${x.closing}</td><td class="n">${x.bonus || ''}</td><td class="n">${x.sug}</td><td><input type="number" min="0" value="${x.qty}" data-chg="sgqty" data-i="${i}" style="width:72px"></td><td><button class="x" data-act="sg_del" data-i="${i}">&times;</button></td></tr>`; }).join(''); }).join('');
+  const sv = S.sellvis.length ? `<p class="mut"><b>Sellvis needed (not in order):</b> ${S.sellvis.map(x => esc(x.name) + ' = ' + x.qty).join(', ')}</p>` : '';
+  const sk = S.skipped.length ? `<p class="mut"><b>Left out:</b> ${S.skipped.map(x => esc(x.name) + ' (' + x.why + ')').join(', ')}</p>` : '';
+  return `<div class="card">${head}<p class="mut">DRAFT with suggested numbers. Regular item: closing at or above sold = sold qty; closing below sold = sold +10%, rounded up to the next 10. Bonus items: that plus the bonus qty. Change any number, remove a line with &times;, then press Final order.</p>
+    <table class="t sm"><thead><tr><th>Product</th><th class="n">Sold</th><th class="n">Closing</th><th class="n">Bonus</th><th class="n">Suggested</th><th>Order qty</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nothing to order from this SSR.</td></tr>'}</tbody></table>${sv}${sk}
+    <div class="row"><button class="pri" data-act="sg_final">Final order</button><button data-act="sg_close">Close draft</button></div></div>`;
+}
+ACT.sg_make = el => { const rec = SSRS.find(r => r.id === el.dataset.id); if (!rec) return; const d = DB.dists.find(x => x.id === rec.distId) || {}; const S = C.suggestOrder(analyzeRec(rec));
+  ui.sugg = Object.assign({ recId: rec.id, dist: d.name || rec.file, ym: rec.ym, final: false }, S); ui.tab = 'orders'; render(); window.scrollTo(0, 0); };
+ACT.sg_final = () => { if (ui.sugg) ui.sugg.final = true; render(); };
+ACT.sg_back = () => { if (ui.sugg) ui.sugg.final = false; render(); };
+ACT.sg_close = () => { ui.sugg = null; render(); };
+ACT.sg_del = el => { ui.sugg.lines.splice(+el.dataset.i, 1); render(); };
+ACT.sg_copy = () => { const t = $('#sgout'); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value); toast('Copied'); };
+CHG.sgqty = el => { ui.sugg.lines[+el.dataset.i].qty = Math.max(0, Math.round(+el.value) || 0); render(); };
+
 /* ---- orders ---- */
 async function readStockPdf(f) {
   if (!f) return; const pdfjs = await getPdfjs(); const lines = await C.readLines(pdfjs, await f.arrayBuffer());
@@ -1508,7 +1571,7 @@ function viewOrders() {
   const R = ui.orderRun ? makeOrder() : null, price = DB.price[C.pickMonth(DB.price, '9999-12')];
   const det = R ? `<table class="t sm"><thead><tr><th>SPO wrote</th><th>Qty</th><th>Matched list product</th><th>Status</th></tr></thead><tbody>${R.items.map(i => `<tr class="${i.status === 'review' ? 'bad' : i.status === 'ok' ? '' : 'warn'}"><td>${esc(i.raw)}</td><td>${esc(i.qty)}</td>
       <td><select data-chg="ofix" data-raw="${esc(i.raw)}"><option value="">${i.status === 'review' ? '- pick -' : 'auto'}</option>${price.map(p => `<option ${i.p && i.p.name === p.name ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></td><td>${i.status}</td></tr>`).join('')}</tbody></table>` : '';
-  return `<div class="two"><div><h3>SPO order</h3><p class="mut">Paste the order as the SPO sent it. Quantities are copied exactly. Names are fixed to the latest price list (${ymLabel(C.pickMonth(DB.price, '9999-12'))}).</p>
+  return viewSugg() + `<div class="two"><div><h3>SPO order</h3><p class="mut">Paste the order as the SPO sent it. Quantities are copied exactly. Names are fixed to the latest price list (${ymLabel(C.pickMonth(DB.price, '9999-12'))}).</p>
     <textarea id="otext" class="msg tall" placeholder="Instacid syp mint 100&#10;Finago syp 150">${esc(ui.otext || '')}</textarea>
     <div id="sdrop" class="drop small"><b>Distributor stock report (optional PDF)</b> <label class="lnk">choose<input type="file" id="sfpick" accept="application/pdf" hidden></label>${ui.stock ? `<div class="mut">${esc(ui.stock.file)}: ${ui.stock.names.length} products found. <label class="chk"><input type="checkbox" data-chg="ustock" ${ui.useStock ? 'checked' : ''}> Use stock mode (only products in this report)</label></div>` : ''}</div>
     <div class="row"><button class="pri" data-act="o_make">Make order</button><button data-act="o_clear">Clear</button></div></div>
@@ -1582,7 +1645,7 @@ function syncSiteData() {
 (function start() {
   const st = document.createElement('style'); st.textContent = RCSS.replace(/@page\{[^}]*\}/, '').replace(/\*\{box-sizing:border-box\}body\{[^}]*\}/, '').replace(/\.r-page\{[^}]*\}\.r-page:last-child\{[^}]*\}/, ''); document.head.appendChild(st);
   loadAll(); applyAliasSeeds(); syncSiteData(); saveAll(); render();
-  window.__amsal = { get DB() { return DB; }, get SSRS() { return SSRS; }, ui, render, analyzeRec, addFiles, voucherHTML, claimReportHTML, ssrReportHTML };
+  window.__amsal = { C, get DB() { return DB; }, get SSRS() { return SSRS; }, ui, render, analyzeRec, addFiles, voucherHTML, claimReportHTML, ssrReportHTML };
 })();
 
 </script></body></html>
