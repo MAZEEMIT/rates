@@ -19,19 +19,14 @@ test('afterBonus: TP spread over bonus pack', () => assert.strictEqual(C.afterBo
 test('words: rupees in words', () => { assert.strictEqual(C.words(0), 'Rupees Zero Only'); assert.match(C.words(125840), /^Rupees One Lakh Twenty Five Thousand Eight Hundred Forty Only$/); });
 test('monthName / pickMonth', () => { assert.strictEqual(C.monthName('2026-12'), 'DECEMBER-2026'); assert.strictEqual(C.pickMonth({ '2026-11': 1, '2026-12': 2 }, '2026-12'), '2026-12'); assert.strictEqual(C.pickMonth({ '2026-11': 1, '2026-12': 2 }, '2026-11'), '2026-11'); });
 
-test('voucherCalc: PV-2026-007 Azeem Medicine (7 Dec figures)', () => {
-  const c = C.voucherCalc({ sale: 50092, discPct: 0.12, bonus: 660, payees: [{ note: 10000 }] });
-  assert.strictEqual(c.credit, 10000);
-});
 // RULE (Azeem, 2026-12-07): sale, discount, remaining, net are NOT rounded (2 decimals). Only SPO credit note and bonus claim are.
 // Final PV-2026-007: sale 50,092.00, discount 5,915.76, remaining 44,176.24, bonus 660, Haris 10,000, net 33,516.24.
-test('voucherCalc: discount is not rounded (7 Dec rule: only SPO note and bonus are rounded)', () => {
-  const sale = 50092, d = 12 / 100 * 45328 + 0.10 * 4764; // 12% on Elegant+Excellent, 10% on Sellvis
-  const c = C.voucherCalc({ sale, discPct: d / sale, bonus: 660, payees: [{ note: 10000 }] });
-  assert.strictEqual(C.r2(c.discount), 5915.76);
-  assert.strictEqual(C.r2(c.net), 33516.24);
-  assert.strictEqual(c.remA, 44176.24);
+test('voucherCalc: PV-2026-007 with Sellvis at 10% (7 Dec rule: only SPO note and bonus are rounded)', () => {
+  const c = C.voucherCalc({ sale: 50092, discPct: 0.12, sellvisSale: 4764, sellvisPct: 0.10, bonus: 660, payees: [{ note: 10000 }] });
+  assert.strictEqual(c.dMain, 5439.36); assert.strictEqual(c.dSv, 476.4);
+  assert.strictEqual(c.discount, 5915.76); assert.strictEqual(c.remA, 44176.24); assert.strictEqual(c.net, 33516.24);
 });
+test('voucherCalc: no Sellvis -> one rate on the whole sale', () => { const c = C.voucherCalc({ sale: 1000, discPct: 0.12 }); assert.strictEqual(c.discount, 120); assert.strictEqual(c.sv, 0); });
 
 test('parseOrder: splits name and quantity', () => {
   const price = [{ name: 'INSTAFOL TAB', dp: 100, g: 'Excellent' }, { name: 'PRALAX SYP 120ML', dp: 90, g: 'Elegant' }];

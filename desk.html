@@ -792,14 +792,17 @@ C.words = amount => {
   return (neg ? 'Minus ' : '') + 'Rupees ' + p.join(' ') + ' Only';
 };
 C.voucherCalc = function (v) {
-  const sale = +v.sale || 0, discount = C.r2(sale * (v.discPct != null ? v.discPct : 0.12)); // not rounded (Azeem 2026-12-07)
+  const sale = +v.sale || 0, pct = v.discPct != null ? v.discPct : 0.12;
+  // Sellvis part of the sale gets its own (lower) discount; nothing here is rounded (Azeem 2026-12-07)
+  const sv = Math.min(Math.max(+v.sellvisSale || 0, 0), sale), svPct = v.sellvisPct != null ? v.sellvisPct : 0.10;
+  const dMain = C.r2((sale - sv) * pct), dSv = C.r2(sv * svPct), discount = C.r2(dMain + dSv);
   const remA = C.r2(sale - discount);
   const inst = +v.instMonthly || 0, instSpo = Math.round(inst * (v.instSpoPct != null ? v.instSpoPct : 0.5)), instCo = inst - instSpo;
   const other = (v.others || []).reduce((a, o) => a + (+o.amount || 0), 0);
   const remB = C.r2(remA - (+v.bilty || 0) - instCo - other - (+v.bonus || 0));
   const payees = (v.payees || []).filter(p => +p.note);
   const credit = payees.reduce((a, p) => a + (+p.note), 0);
-  return { sale, discount, remA, instCo, instSpo, other, remB, payees, credit, net: C.r2(remB - credit) };
+  return { sale, sv, pct, svPct, dMain, dSv, discount, remA, instCo, instSpo, other, remB, payees, credit, net: C.r2(remB - credit) };
 };
 C.roundTo = (x, step) => step > 0 ? Math.round(x / step) * step : Math.round(x);
 
@@ -1246,7 +1249,7 @@ function buildVoucher(rec) {
   if (d.fm && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
   (d.spos || []).forEach(p => { const amt = p.fixed ? p.fixed : C.roundTo(sale * (p.pct || 0) / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
-    sale, discPct: s.discElegant / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
+    sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
 }
 const neg = (n, d = 0) => n < 0 ? '(' + fmt(-n, d) + ')' : fmt(n, d);
@@ -1261,7 +1264,7 @@ function voucherHTML(v) {
   <div class="r-band">DISTRIBUTOR</div>
   <div class="r-l"><span>Distributor</span><b>${esc(v.distributor)}</b></div><div class="r-l"><span>City</span><b>${esc(v.city)}</b></div><div class="r-l"><span>Voucher no.</span><b>${esc(v.no || nextNo())}</b></div>
   <div class="r-band">A · SALE AND DISCOUNT</div>
-  <div class="r-l"><span>Sale of the month</span><span>${fmt(c.sale, 2)}</span></div><div class="r-l"><span>Less distribution discount</span><span>${neg(-c.discount, 2)}</span></div><div class="r-l b"><span>Remaining amount</span><span>${fmt(c.remA, 2)}</span></div>
+  ${c.sv > 0 ? `<div class="r-l"><span>Sale, Elegant and Excellent</span><span>${fmt(c.sale - c.sv, 2)}</span></div><div class="r-l"><span>Sale, Sellvis</span><span>${fmt(c.sv, 2)}</span></div>` : ''}<div class="r-l${c.sv > 0 ? ' b' : ''}"><span>Sale of the month</span><span>${fmt(c.sale, 2)}</span></div><div class="r-l"><span>Less distribution discount${c.sv > 0 ? ' (' + Math.round(c.pct * 100) + '%)' : ''}</span><span>${neg(-(c.sv > 0 ? c.dMain : c.discount), 2)}</span></div>${c.sv > 0 ? `<div class="r-l"><span>Less Sellvis discount (${Math.round(c.svPct * 100)}%)</span><span>${neg(-c.dSv, 2)}</span></div>` : ''}<div class="r-l b"><span>Remaining amount</span><span>${fmt(c.remA, 2)}</span></div>
   <div class="r-band">B · DEDUCTIONS: BILTY, BIKE INSTALLMENT, OTHER EXPENSES</div>
   <div class="r-l"><span>Remaining amount (from A)</span><span>${fmt(c.remA, 2)}</span></div>
   ${+v.bilty ? `<div class="r-l"><span>Less bilty</span><span>${neg(-v.bilty)}</span></div>` : ''}
