@@ -37,8 +37,27 @@ test('parseOrder: splits name and quantity', () => {
 
 // Prices must agree between the shared data.js and the seed inside desk.html
 test('data.js loads and lists months with price rows', () => {
-  const w = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8'), { window: w });
+  const w = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'database', 'data.js'), 'utf8'), { window: w });
   const months = Object.keys(w.AMSAL_DATA.months); assert.ok(months.includes('2026-12'));
   const m = w.AMSAL_DATA.months['2026-12'];
   for (const g of ['EL']) m[g].forEach(r => { assert.strictEqual(typeof r[0], 'string'); assert.ok(r[2] == null || typeof r[2] === 'number', r[0] + ' MRP'); assert.ok(r[3] == null || r[3] <= r[2] || r[2] == null, r[0] + ' DP above MRP'); });
+});
+
+// ---- database folder checks ----
+const seed = (() => { const t = '<script id="seed" type="application/json">', i = html.indexOf(t) + t.length; return JSON.parse(html.slice(i, html.indexOf('</script>', i))); })();
+const AD = (() => { const w = {}; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'database', 'data.js'), 'utf8'), { window: w }); return w.AMSAL_DATA; })();
+test('database/data.js carries an updated date', () => assert.match(AD.updated, /^\d{4}-\d{2}-\d{2}$/));
+test('dbDiff: Desk built-in December lists match database/data.js (keep them in step before pushing)', () => assert.strictEqual(C.dbDiff(seed.price, seed.bonus, AD, '2026-12').length, 0));
+test('dbDiff: a changed DP in Desk is reported', () => {
+  const price = JSON.parse(JSON.stringify(seed.price)); price['2026-12'][0].dp += 5;
+  const d = C.dbDiff(price, seed.bonus, AD, '2026-12'); assert.strictEqual(d.length, 1); assert.match(d[0].t, /DP/);
+});
+test('dbDiff: a missing product in Desk is reported', () => {
+  const price = JSON.parse(JSON.stringify(seed.price)); price['2026-12'].shift();
+  assert.ok(C.dbDiff(price, seed.bonus, AD, '2026-12').some(x => /products, database has/.test(x.t)));
+});
+test('dbDiff: a month the database lacks cannot be checked', () => assert.match(C.dbDiff(seed.price, seed.bonus, AD, '2027-01')[0].t, /no list for 2027-01/));
+test('distCheck: known distributor passes, unknown is reported', () => {
+  assert.strictEqual(C.distCheck(AD, 'Azeem Medicine Company').length, 0);
+  assert.strictEqual(C.distCheck(AD, 'Nobody Traders').length, 1);
 });

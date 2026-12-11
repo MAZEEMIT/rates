@@ -1,6 +1,7 @@
 // A.M.S.A.L shared data: price lists, bonus schemes, distributors. Edit here once; every page reads it.
 // price rows: [name, pack, MRP, DP, changedFlag, composition]; bonus rows: [name, pack, TP, N, M, afterBonus, changedFlag]
 window.AMSAL_DATA={
+updated:"2026-12-11",
 months:{
 "2026-12":{label:"December 2026",
 EL:[
