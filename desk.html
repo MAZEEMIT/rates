@@ -917,7 +917,7 @@ function saveAll() {
 }
 const ui = { tab: 'ssr', sel: null, sub: 'summary', pm: null, pg: 'All', q: '', bm: null, orderOut: null };
 function toast(msg, bad) {
-  const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+  const t = $('#toast'); toast.n = (toast.n || 0) + 1; t.textContent = (bad ? '\u2715 ' : '\u2713 ') + msg; t.className = 'show' + (bad ? ' bad' : '');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 4500);
 }
 const todayYM = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -1155,11 +1155,11 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['settings', 'Settings']];
+const NAV = [['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 function render() {
   const app = $('#app'); if (!app) return;
-  const views = { ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, settings: viewSettings };
+  const views = { ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   app.innerHTML = `<header><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><div class="mut">SSR check, bonus, vouchers, price lists and orders in one place. Works offline.</div></div></div>
@@ -1180,8 +1180,18 @@ function bindDrops() {
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
-  const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); Promise.resolve(f(el, e)).catch(err => { console.error(err); toast(err.message, true); }); }
+  const name = el.dataset.act, f = ACT[name]; if (!f) return; e.preventDefault();
+  const n0 = toast.n || 0, label = (el.textContent || '').trim().slice(0, 40) || name;
+  Promise.resolve().then(() => f(el, e)).then(r => { if ((toast.n || 0) === n0 && r !== false && OKMSG[name]) toast(OKMSG[name]); })
+    .catch(err => { console.error(err); toast('Did not work: ' + label + '. ' + (err && err.message || err), true); });
 });
+/* Success messages for buttons that do something (navigation buttons stay silent). Buttons that can be cancelled or fail
+   (delete, save, backup, restore) show their own message where the result is known. */
+const OKMSG = { rep_ssr: 'SSR report opened for printing', rep_claim: 'Bonus claim report opened for printing', batch_s: 'SSR reports opened for printing',
+  batch_c: 'Bonus claim reports opened for printing', export_sum: 'Summary file downloaded', v_reprint: 'Voucher opened for printing', pr_price: 'Price list opened for printing',
+  pr_bonus: 'Bonus scheme opened for printing', p_print_log: 'Change summary opened for printing', chg_clear: 'Changes cleared', chg_preview: 'Preview ready',
+  o_make: 'Order made', o_clear: 'Order cleared', sg_make: 'Draft order made', sg_final: 'Final order ready', sg_del: 'Line removed from the draft',
+  to_order: 'Sent to the Orders tab', v_addp: 'Payee row added', v_delp: 'Payee row removed', v_edit_hist: 'Voucher loaded for editing' };
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.chg && CHG[el.dataset.chg]) { CHG[el.dataset.chg](el); return; }
@@ -1196,9 +1206,9 @@ const curRec = () => SSRS.find(x => x.id === ui.sel);
 ACT.open = el => { ui.sel = el.dataset.id; ui.sub = 'summary'; render(); const d = $('#detail'); if (d) d.scrollIntoView({ behavior: 'smooth' }); };
 ACT.close_detail = () => { ui.sel = null; render(); };
 ACT.sub = el => { ui.sub = el.dataset.sub; render(); };
-ACT.del_ssr = el => { if (!confirm('Remove this SSR from the list?')) return; SSRS = SSRS.filter(r => r.id !== el.dataset.id); if (ui.sel === el.dataset.id) ui.sel = null; saveAll(); render(); };
+ACT.del_ssr = el => { if (!confirm('Remove this SSR from the list?')) return; SSRS = SSRS.filter(r => r.id !== el.dataset.id); if (ui.sel === el.dataset.id) ui.sel = null; saveAll(); render(); toast('SSR removed from the list'); };
 ACT.copy_msg = () => { const t = $('#msg'); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => document.execCommand('copy')); else document.execCommand('copy'); toast('Message copied'); };
-ACT.edit_dist = async el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (d) { await newDistModal(null, d); saveAll(); render(); } };
+ACT.edit_dist = async el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (d) { const r = await newDistModal(null, d); saveAll(); render(); if (r) toast('Distributor updated'); } };
 CHG.pm = el => { const r = curRec(); r.pm = el.value; saveAll(); render(); };
 CHG.bm = el => { const r = curRec(); r.bm = el.value; saveAll(); render(); };
 CHG.dist = el => { const r = curRec(); r.distId = el.value; saveAll(); render(); };
@@ -1481,7 +1491,7 @@ ACT.p_add = () => {
   const name = $('#np_name').value.trim(); if (!name) return toast('Write the product name', true);
   DB.price[pmKey()].push({ g: $('#np_g').value, name, mrp: numOrNull($('#np_mrp').value), dp: numOrNull($('#np_dp').value), hl: true }); saveAll(); render();
 };
-ACT.p_del = el => { const pm = pmKey(), p = DB.price[pm][+el.dataset.i]; if (confirm('Remove "' + p.name + '" from the ' + ymLabel(pm) + ' list?')) { DB.price[pm].splice(+el.dataset.i, 1); saveAll(); render(); } };
+ACT.p_del = el => { const pm = pmKey(), p = DB.price[pm][+el.dataset.i]; if (confirm('Remove "' + p.name + '" from the ' + ymLabel(pm) + ' list?')) { DB.price[pm].splice(+el.dataset.i, 1); saveAll(); render(); toast('Product removed from the price list'); } };
 ACT.p_rehl = () => {
   const pm = pmKey(), pk = prevKeyOf(DB.price, pm); if (!pk) return toast('No earlier month to compare with', true);
   DB.price[pm].forEach(p => { const pp = DB.price[pk].find(x => x.name === p.name); p.hl = !pp ? p.dp != null : pp.dp !== p.dp; }); saveAll(); render(); toast('Highlights recalculated');
@@ -1498,7 +1508,7 @@ CHG.bcell = el => {
   if (f === 'tp') s.tp = +el.value || 0; else if (f === 'n' || f === 'm') s[f] = +el.value || 0; else if (f === 'all' || f === 'not') s[f] = el.value.trim().split(/\s+/).filter(Boolean); else s[f] = el.value.trim();
   saveAll(); render();
 };
-ACT.b_del = el => { const L = DB.bonus[pmKey()]; if (confirm('Remove "' + L[+el.dataset.i].name + '" from the scheme?')) { L.splice(+el.dataset.i, 1); saveAll(); render(); } };
+ACT.b_del = el => { const L = DB.bonus[pmKey()]; if (confirm('Remove "' + L[+el.dataset.i].name + '" from the scheme?')) { L.splice(+el.dataset.i, 1); saveAll(); render(); toast('Product removed from the scheme'); } };
 ACT.b_add = () => {
   const name = $('#nb_name').value.trim(), n = +$('#nb_n').value, m = +$('#nb_m').value || 1; if (!name || !n) return toast('Write the product and N', true);
   let tp = numOrNull($('#nb_tp').value); const price = DB.price[pmKey()];
@@ -1699,8 +1709,8 @@ function viewDists() {
   return `<div class="cfg"><button class="pri" data-act="d_add">+ Add distributor</button><span class="mut">New distributors found in an SSR are added here automatically, after you tell me the ASM.</span></div>
   <table class="t"><thead><tr><th>Distributor</th><th>City</th><th>ASM</th><th>Group</th><th>SPO (salary rule)</th><th>ASM credit note</th><th>Phone</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-ACT.d_add = async () => { const d = await newDistModal({ name: '', address: '', phone: '' }); if (d) { saveAll(); render(); } };
-ACT.d_del = el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (confirm('Remove ' + d.name + ' from the list? (Saved SSRs for it stay.)')) { DB.dists = DB.dists.filter(x => x.id !== d.id); saveAll(); render(); } };
+ACT.d_add = async () => { const d = await newDistModal({ name: '', address: '', phone: '' }); if (d) { saveAll(); render(); toast('Distributor added'); } };
+ACT.d_del = el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (confirm('Remove ' + d.name + ' from the list? (Saved SSRs for it stay.)')) { DB.dists = DB.dists.filter(x => x.id !== d.id); saveAll(); render(); toast('Distributor removed'); } };
 
 /* ---- settings ---- */
 function viewSettings() {
@@ -1712,7 +1722,7 @@ function viewSettings() {
     <label>ASM list (comma separated)<input value="${esc(DB.asms.join(', '))}" data-chg="set" data-k="asms"></label></div>
   <h3>Backup</h3><p class="mut">Everything is saved in this browser only. Make a backup file now and then, and before you clear browser data or change computer.</p>
   <div class="row"><button class="pri" data-act="s_export">Download backup</button><label class="btn">Restore from backup<input type="file" id="restore" accept=".json" hidden data-chg="restore"></label><button class="x" data-act="s_reset">Reset everything to factory data</button></div>
-  <p class="mut">Voucher numbers issued: ${DB.vouchers.length}. SSRs held: ${SSRS.length}. Price list months: ${Object.keys(DB.price).map(ymLabel).join(', ')}.</p>${viewSync()}`;
+  <p class="mut">Voucher numbers issued: ${DB.vouchers.length}. SSRs held: ${SSRS.length}. Price list months: ${Object.keys(DB.price).map(ymLabel).join(', ')}.</p><p class="mut">Backup status and Sync with DATAMAN are on the <b>Backup &amp; sync</b> tab.</p>`;
 }
 CHG.set = el => {
   const k = el.dataset.k, s = DB.settings;
@@ -1721,8 +1731,8 @@ CHG.set = el => {
   else s[k] = /^disc/.test(k) ? +el.value : el.value;
   saveAll(); render();
 };
-ACT.s_export = () => download('AMSAL_Desk_backup_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ app: 'amsal-desk', v: 1, DB, SSRS }, (k, v) => k === '_t' ? undefined : v));
-CHG.restore = el => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (o.app !== 'amsal-desk') throw new Error('Not an AMSAL Desk backup'); if (!confirm('Replace everything in this browser with the backup?')) return; DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); toast('Backup restored'); } catch (e) { toast(e.message, true); } }; r.readAsText(f); };
+ACT.s_export = () => { const nm = 'AMSAL_Desk_backup_' + new Date().toISOString().slice(0, 10) + '.json'; try { download(nm, JSON.stringify({ app: 'amsal-desk', v: 1, DB, SSRS }, (k, v) => k === '_t' ? undefined : v)); evLog('backup file download', true, nm); toast('Backup file downloaded: ' + nm); } catch (e) { evLog('backup file download', false, e.message); toast('Backup file failed: ' + e.message, true); } if (ui.tab === 'backup') render(); };
+CHG.restore = el => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (o.app !== 'amsal-desk') throw new Error('Not an AMSAL Desk backup'); if (!confirm('Replace everything in this browser with the backup?')) return; DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); evLog('restore', true, 'from file'); toast('Backup restored from the file'); } catch (e) { evLog('restore', false, e.message); toast('Restore failed: ' + e.message, true); } }; r.onerror = () => { evLog('restore', false, 'could not read the file'); toast('Restore failed: could not read the file', true); }; r.readAsText(f); };
 ACT.s_reset = () => { if (confirm('Delete all your changes and saved SSRs, and go back to the factory data?') && confirm('Really sure?')) { localStorage.removeItem(KEY_DB); localStorage.removeItem(KEY_SSR); location.reload(); } };
 
 /* ---- sync with DATAMAN (private GitHub repo) ----
@@ -1731,7 +1741,13 @@ const DM = { repo: 'MAZEEMIT/DATAMAN', branch: 'main', KT: 'amsal_dataman_token'
   tables: ['meta', 'rules', 'staff', 'distributors', 'distributor_payees', 'distributor_bike', 'vouchers', 'products', 'price_list', 'bonus_scheme', 'product_aliases'] };
 DM.get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 DM.json = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-DM.log = (action, ok, msg) => { const l = DM.json(DM.KL, []); l.unshift({ at: new Date().toISOString(), action, ok, msg }); try { localStorage.setItem(DM.KL, JSON.stringify(l.slice(0, 30))); } catch (e) { } };
+DM.KS = 'amsal_dataman_status_v1';
+DM.log = (action, ok, msg, quiet) => { // latest status per action is always kept; quiet successes (auto backups) stay out of the history list
+  const at = new Date().toISOString(), st = DM.json(DM.KS, {}); st[action] = { at, ok, msg: String(msg || '') };
+  try { localStorage.setItem(DM.KS, JSON.stringify(st)); } catch (e) { }
+  if (quiet && ok) return;
+  const l = DM.json(DM.KL, []); l.unshift({ at, action, ok, msg: String(msg || '') }); try { localStorage.setItem(DM.KL, JSON.stringify(l.slice(0, 40))); } catch (e) { } };
+const evLog = (a, o, m, q) => DM.log(a, o, m, q);
 const parseJsonl = t => String(t || '').split('\n').filter(x => x.trim()).map(x => JSON.parse(x));
 DM.api = async (path, raw) => {
   let r;
@@ -1742,7 +1758,7 @@ DM.api = async (path, raw) => {
 };
 const dmWhen = iso => iso ? new Date(iso).toLocaleString() : 'never';
 function viewSync() {
-  const tok = DM.get(DM.KT), log = DM.json(DM.KL, []), cache = DM.json(DM.KC, null), last = log[0];
+  const tok = DM.get(DM.KT), log = DM.json(DM.KL, []), cache = DM.json(DM.KC, null), last = DM.json(DM.KS, {}).pull || DM.json(DM.KS, {}).test;
   const counts = cache ? Object.keys(cache.files).map(t => t.replace(/_/g, ' ') + ' ' + cache.files[t].length).join(' · ') : '';
   const rules = cache ? cache.files.rules.filter(r => r.status === 'active').length : 0;
   return `<h3>Sync with DATAMAN</h3><p class="mut">DATAMAN is your private GitHub repo that holds the shared AMSAL database. The token you paste below stays in this browser only. It is not saved in backups.</p>
@@ -1758,7 +1774,7 @@ ACT.dm_save = () => {
   try { localStorage.setItem(DM.KT, v); } catch (e) { return toast('Could not save in this browser', true); }
   DM.log('token saved', true, ''); toast('Token saved on this device'); render();
 };
-ACT.dm_forget = () => { if (confirm('Remove the token from this device? You can paste it again later.')) { localStorage.removeItem(DM.KT); DM.log('token removed', true, ''); render(); } };
+ACT.dm_forget = () => { if (confirm('Remove the token from this device? You can paste it again later.')) { localStorage.removeItem(DM.KT); DM.log('token removed', true, ''); render(); toast('Token removed from this device'); } };
 ACT.dm_test = async () => {
   if (DM.busy) return; DM.busy = true; render();
   try { const c = await DM.api('/commits/' + DM.branch); DM.log('test', true, c.sha); toast('Connected to DATAMAN (version ' + c.sha.slice(0, 7) + ')'); }
@@ -1775,6 +1791,24 @@ ACT.dm_pull = async () => {
   } catch (e) { DM.log('pull', false, e.message); toast('Pull failed: ' + e.message, true); }
   DM.busy = false; render();
 };
+
+/* ---- backup and sync page (#9) ---- */
+function viewBackup() {
+  const st = DM.json(DM.KS, {}), log = DM.json(DM.KL, []), c = bkCfg();
+  const okc = '<b style="color:#1a7f37">Success</b>', badc = '<b style="color:#c62828">FAILED</b>';
+  const row = (label, a, never) => { const e = st[a]; return `<tr><td>${label}</td><td>${e ? (e.ok ? okc : badc) : '<span class="mut">never</span>'}</td><td>${e ? esc(dmWhen(e.at)) : ''}</td><td class="mut">${e ? (e.ok ? esc(e.msg.slice(0, 60)) : esc(e.msg)) : esc(never || '')}</td></tr>`; };
+  const okAt = ['backup in browser', 'backup upload', 'backup file download'].map(a => st[a]).filter(e => e && e.ok).map(e => e.at).sort().pop();
+  const days = okAt ? (Date.now() - new Date(okAt)) / 864e5 : null;
+  const banner = okAt && days <= 7 ? `<div class="okbox">Last successful backup: ${esc(dmWhen(okAt))}.</div>` : `<div class="alert"><b>${okAt ? 'No successful backup for ' + Math.floor(days) + ' days.' : 'No backup recorded yet.'}</b> Tap Back up now.</div>`;
+  return `<h3>Backup and sync</h3>${banner}
+  <div class="row"><button class="pri" data-act="bk_now">Back up now</button><button class="pri" data-act="s_export">Download backup file</button>
+    <label class="btn">Restore from file<input type="file" accept=".json" hidden data-chg="restore"></label><button data-act="bk_restore">Restore latest from repo</button></div>
+  <table class="t"><thead><tr><th>What</th><th>Status</th><th>When</th><th>Detail</th></tr></thead><tbody>
+  ${row('Backup in this browser', 'backup in browser')}${row('Online backup (repo)', 'backup upload', c.repo && c.token ? '' : 'not set up: see Settings, Database and backup')}
+  ${row('Backup file download', 'backup file download')}${row('Restore', 'restore')}${row('DATAMAN connection test', 'test')}${row('DATAMAN pull', 'pull')}</tbody></table>
+  ${viewSync()}
+  ${log.length ? `<h4>History (last ${Math.min(log.length, 15)})</h4><table class="t"><tbody>${log.slice(0, 15).map(l => `<tr><td>${l.ok ? okc : badc}</td><td>${esc(l.action)}</td><td>${esc(dmWhen(l.at))}</td><td class="mut">${esc(l.ok ? '' : l.msg)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+}
 
 /* ---- start ---- */
 function applyAliasSeeds() {
@@ -1849,17 +1883,17 @@ async function backupNow(why, quiet) {
   const rp = (k, v) => k === '_t' ? undefined : v;
   const payload = { app: 'amsal-desk', v: 1, at: new Date().toISOString(), why, dbStamp: DB.dbStamp || '', DB, SSRS };
   const json = JSON.stringify(payload, rp), cfg = bkCfg(); let msg = '';
-  try { await localSnap(JSON.parse(json)); msg = 'Saved in this browser (last 10 kept).'; } catch (e) { msg = 'Browser copy failed (' + e.message + ').'; }
+  try { await localSnap(JSON.parse(json)); msg = 'Saved in this browser (last 10 kept).'; evLog('backup in browser', true, msg, quiet); } catch (e) { msg = 'Browser copy failed (' + e.message + ').'; evLog('backup in browser', false, msg); }
   let bad = false;
   if (cfg.repo && cfg.token) {
     try {
       const name = 'backups/AMSAL_Desk_' + payload.at.slice(0, 19).replace(/[:T]/g, '-') + '.json';
       const r = await fetch('https://api.github.com/repos/' + cfg.repo + '/contents/' + name, { method: 'PUT', headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: 'AMSAL Desk backup (' + why + ')', content: b64(json) }) });
       if (!r.ok) throw new Error('GitHub said ' + r.status + (r.status === 404 ? ' (repo not found or token has no access)' : r.status === 401 ? ' (token not accepted)' : ''));
-      msg += ' Uploaded to ' + cfg.repo + '/' + name + '.';
-    } catch (e) { bad = true; msg += ' Upload failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; }
+      msg += ' Uploaded to ' + cfg.repo + '/' + name + '.'; evLog('backup upload', true, cfg.repo + '/' + name, quiet);
+    } catch (e) { bad = true; msg += ' Upload failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; evLog('backup upload', false, e.message); }
   } else msg += ' Online backup is not set up (Settings > Database and backup).';
-  bkState = { at: payload.at, msg }; if (!quiet || bad) toast(msg, bad); if (ui.tab === 'settings') render();
+  bkState = { at: payload.at, msg }; if (!quiet || bad) toast(msg, bad); if (ui.tab === 'settings' || ui.tab === 'backup') render();
 }
 let bkTimer = null;
 const autoBackup = why => { clearTimeout(bkTimer); bkTimer = setTimeout(() => backupNow(why, true).catch(() => {}), 15000); }; // one backup 15 s after the last change
@@ -1872,7 +1906,7 @@ ACT.bk_restore = async () => {
   const last = names[names.length - 1]; if (!confirm('Replace everything in this browser with the backup ' + last + '?')) return;
   const f = await fetch('https://api.github.com/repos/' + cfg.repo + '/contents/backups/' + last, { headers: Object.assign({}, h, { Accept: 'application/vnd.github.raw+json' }) });
   const o = await f.json(); if (o.app !== 'amsal-desk') return toast('Not an AMSAL Desk backup', true);
-  DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); toast('Restored ' + last);
+  DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); evLog('restore', true, last); toast('Restored ' + last);
 };
 CHG.bk = el => { const c = bkCfg(); c[el.dataset.k] = el.value.trim(); localStorage.setItem(KEY_BK, JSON.stringify(c)); render(); };
 function viewDatabase() {
