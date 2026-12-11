@@ -61,3 +61,11 @@ test('distCheck: known distributor passes, unknown is reported', () => {
   assert.strictEqual(C.distCheck(AD, 'Azeem Medicine Company').length, 0);
   assert.strictEqual(C.distCheck(AD, 'Nobody Traders').length, 1);
 });
+
+test('bankFor: net payable 50,000 or less -> company account; above -> Hafiz Ghulam Ahsan', () => {
+  assert.strictEqual(C.bankFor(33516.24).title, 'BEON LIFE HEALTH CARE');
+  assert.strictEqual(C.bankFor(50000).title, 'BEON LIFE HEALTH CARE');
+  assert.strictEqual(C.bankFor(50000.01).title, 'Hafiz Ghulam Ahsan');
+  assert.strictEqual(C.bankFor(125840).acc, '11670108534439');
+});
+test('company IBAN ends with the account number digits', () => assert.ok(C.BANKS.company.iban.endsWith(C.BANKS.company.acc.slice(4))));

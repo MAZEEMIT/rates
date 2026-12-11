@@ -883,6 +883,14 @@ C.distCheck = function (AD, name) { // is this distributor in the database list?
   return list.some(d => nk(d.name) === nk(name)) ? [] : [{ lvl: 'bad', t: 'Distributor "' + name + '" is not in the database distributor list.' }];
 };
 
+/* ---------- payment account printed on the voucher (Azeem 2026-12-11) ---------- */
+C.BANK_LIMIT = 50000;
+C.BANKS = {
+  company: { title: 'BEON LIFE HEALTH CARE', bank: 'Allied Bank', acc: '02410010136507440011', iban: 'PK16ABPA0010136507440011' },
+  personal: { title: 'Hafiz Ghulam Ahsan', bank: 'Meezan Bank', acc: '11670108534439', iban: '' }
+};
+C.bankFor = (net, limit) => (+net <= (limit || C.BANK_LIMIT) ? C.BANKS.company : C.BANKS.personal); // 50,000 or less: company account; above: Hafiz Ghulam Ahsan
+
 root.AMSAL = C;
 if (typeof module !== 'undefined') module.exports = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1312,6 +1320,7 @@ function voucherHTML(v) {
   <div class="r-l"><span>Less credit notes (total, paid to the people listed above)</span><span>${neg(-c.credit)}</span></div>
   <div class="r-net"><span>NET PAYABLE BY DISTRIBUTOR (Rs)</span><span>${fmt(c.net, 2)}</span></div>
   <div class="r-words">In words: ${esc(C.words(c.net))}</div>
+  ${(b => `<div class="r-box" style="margin-top:10px;border-width:2px"><b>PAYMENT ACCOUNT</b> <span class="r-small">(deposit the net payable amount only in this account; do not send money to any other account)</span><div style="margin-top:4px">Account title: <b>${esc(b.title)}</b> &nbsp;·&nbsp; Bank: <b>${esc(b.bank)}</b></div><div>Account no.: <b>${esc(b.acc)}</b>${b.iban ? ' &nbsp;·&nbsp; IBAN: <b>' + esc(b.iban) + '</b>' : ''}</div></div>`)(C.bankFor(c.net))}
   <div class="r-band" style="background:none;color:#666;font-size:9px;margin-top:22px">PAYEES: NAME, DESIGNATION AND SIGNATURE</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px"><div>${sign}</div>
   <div><div class="r-sign" style="display:block;margin:0"><div class="ln" style="margin-top:30px">Distributor signature</div>
