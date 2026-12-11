@@ -1712,7 +1712,7 @@ function viewSettings() {
     <label>ASM list (comma separated)<input value="${esc(DB.asms.join(', '))}" data-chg="set" data-k="asms"></label></div>
   <h3>Backup</h3><p class="mut">Everything is saved in this browser only. Make a backup file now and then, and before you clear browser data or change computer.</p>
   <div class="row"><button class="pri" data-act="s_export">Download backup</button><label class="btn">Restore from backup<input type="file" id="restore" accept=".json" hidden data-chg="restore"></label><button class="x" data-act="s_reset">Reset everything to factory data</button></div>
-  <p class="mut">Voucher numbers issued: ${DB.vouchers.length}. SSRs held: ${SSRS.length}. Price list months: ${Object.keys(DB.price).map(ymLabel).join(', ')}.</p>`;
+  <p class="mut">Voucher numbers issued: ${DB.vouchers.length}. SSRs held: ${SSRS.length}. Price list months: ${Object.keys(DB.price).map(ymLabel).join(', ')}.</p>${viewSync()}`;
 }
 CHG.set = el => {
   const k = el.dataset.k, s = DB.settings;
@@ -1724,6 +1724,57 @@ CHG.set = el => {
 ACT.s_export = () => download('AMSAL_Desk_backup_' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ app: 'amsal-desk', v: 1, DB, SSRS }, (k, v) => k === '_t' ? undefined : v));
 CHG.restore = el => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (o.app !== 'amsal-desk') throw new Error('Not an AMSAL Desk backup'); if (!confirm('Replace everything in this browser with the backup?')) return; DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); toast('Backup restored'); } catch (e) { toast(e.message, true); } }; r.readAsText(f); };
 ACT.s_reset = () => { if (confirm('Delete all your changes and saved SSRs, and go back to the factory data?') && confirm('Really sure?')) { localStorage.removeItem(KEY_DB); localStorage.removeItem(KEY_SSR); location.reload(); } };
+
+/* ---- sync with DATAMAN (private GitHub repo) ----
+   The token is typed in by the user and kept only in this browser (own key, never in backups, never in this file). */
+const DM = { repo: 'MAZEEMIT/DATAMAN', branch: 'main', KT: 'amsal_dataman_token', KC: 'amsal_dataman_cache_v1', KL: 'amsal_dataman_log_v1', busy: false,
+  tables: ['meta', 'rules', 'staff', 'distributors', 'distributor_payees', 'distributor_bike', 'vouchers', 'products', 'price_list', 'bonus_scheme', 'product_aliases'] };
+DM.get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+DM.json = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+DM.log = (action, ok, msg) => { const l = DM.json(DM.KL, []); l.unshift({ at: new Date().toISOString(), action, ok, msg }); try { localStorage.setItem(DM.KL, JSON.stringify(l.slice(0, 30))); } catch (e) { } };
+const parseJsonl = t => String(t || '').split('\n').filter(x => x.trim()).map(x => JSON.parse(x));
+DM.api = async (path, raw) => {
+  let r;
+  try { r = await fetch('https://api.github.com/repos/' + DM.repo + path, { cache: 'no-store', headers: { Authorization: 'Bearer ' + DM.get(DM.KT), Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } }); }
+  catch (e) { throw new Error('No internet, or the connection was blocked'); }
+  if (!r.ok) throw new Error(r.status === 401 ? 'Token rejected (wrong, expired or removed)' : r.status === 403 ? 'Not allowed (token has no Contents permission, or too many requests)' : r.status === 404 ? 'Repo or file not found (is the token given access to DATAMAN?)' : 'GitHub error ' + r.status);
+  return raw ? r.text() : r.json();
+};
+const dmWhen = iso => iso ? new Date(iso).toLocaleString() : 'never';
+function viewSync() {
+  const tok = DM.get(DM.KT), log = DM.json(DM.KL, []), cache = DM.json(DM.KC, null), last = log[0];
+  const counts = cache ? Object.keys(cache.files).map(t => t.replace(/_/g, ' ') + ' ' + cache.files[t].length).join(' · ') : '';
+  const rules = cache ? cache.files.rules.filter(r => r.status === 'active').length : 0;
+  return `<h3>Sync with DATAMAN</h3><p class="mut">DATAMAN is your private GitHub repo that holds the shared AMSAL database. The token you paste below stays in this browser only. It is not saved in backups.</p>
+  ${tok ? `<p>Token: <b>saved on this device</b>. <span class="mut">Last sync: ${last ? (last.ok ? 'success' : 'FAILED') + ' (' + esc(last.action) + ') ' + dmWhen(last.at) + (last.ok ? '' : ' - ' + esc(last.msg)) : 'never'}</span></p>
+  <div class="row"><button class="pri" data-act="dm_test" ${DM.busy ? 'disabled' : ''}>Test connection</button><button class="pri" data-act="dm_pull" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Pull from DATAMAN'}</button><button class="x" data-act="dm_forget">Remove token</button></div>`
+      : `<div class="row"><input type="password" id="dmtok" placeholder="Paste token (github_pat_...)" autocomplete="off" style="flex:1;min-width:200px"><button class="pri" data-act="dm_save">Save token</button></div>`}
+  ${cache ? `<p class="mut">Last pull: ${dmWhen(cache.at)} (version ${esc(String(cache.sha).slice(0, 7))}). ${counts}. Active rules: ${rules}.</p>` : ''}
+  ${log.length ? `<details><summary>Sync log (last ${Math.min(log.length, 5)})</summary>${log.slice(0, 5).map(l => `<div class="mut">${l.ok ? 'OK' : 'FAILED'} · ${esc(l.action)} · ${dmWhen(l.at)}${l.ok ? '' : ' · ' + esc(l.msg)}</div>`).join('')}</details>` : ''}`;
+}
+ACT.dm_save = () => {
+  const v = ($('#dmtok') || {}).value ? $('#dmtok').value.trim() : '';
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)) return toast('That does not look like a GitHub token. It starts with github_pat_', true);
+  try { localStorage.setItem(DM.KT, v); } catch (e) { return toast('Could not save in this browser', true); }
+  DM.log('token saved', true, ''); toast('Token saved on this device'); render();
+};
+ACT.dm_forget = () => { if (confirm('Remove the token from this device? You can paste it again later.')) { localStorage.removeItem(DM.KT); DM.log('token removed', true, ''); render(); } };
+ACT.dm_test = async () => {
+  if (DM.busy) return; DM.busy = true; render();
+  try { const c = await DM.api('/commits/' + DM.branch); DM.log('test', true, c.sha); toast('Connected to DATAMAN (version ' + c.sha.slice(0, 7) + ')'); }
+  catch (e) { DM.log('test', false, e.message); toast('Connection failed: ' + e.message, true); }
+  DM.busy = false; render();
+};
+ACT.dm_pull = async () => {
+  if (DM.busy) return; DM.busy = true; render();
+  try {
+    const c = await DM.api('/commits/' + DM.branch), files = {};
+    for (const t of DM.tables) files[t] = parseJsonl(await DM.api('/contents/data/' + t + '.jsonl?ref=' + c.sha, true));
+    localStorage.setItem(DM.KC, JSON.stringify({ at: new Date().toISOString(), sha: c.sha, files }));
+    DM.log('pull', true, c.sha); toast('Pulled from DATAMAN: ' + files.rules.length + ' rules, ' + files.products.length + ' products');
+  } catch (e) { DM.log('pull', false, e.message); toast('Pull failed: ' + e.message, true); }
+  DM.busy = false; render();
+};
 
 /* ---- start ---- */
 function applyAliasSeeds() {
