@@ -792,14 +792,14 @@ C.words = amount => {
   return (neg ? 'Minus ' : '') + 'Rupees ' + p.join(' ') + ' Only';
 };
 C.voucherCalc = function (v) {
-  const sale = +v.sale || 0, discount = Math.round(sale * (v.discPct != null ? v.discPct : 0.12));
-  const remA = sale - discount;
+  const sale = +v.sale || 0, discount = C.r2(sale * (v.discPct != null ? v.discPct : 0.12)); // not rounded (Azeem 2026-12-07)
+  const remA = C.r2(sale - discount);
   const inst = +v.instMonthly || 0, instSpo = Math.round(inst * (v.instSpoPct != null ? v.instSpoPct : 0.5)), instCo = inst - instSpo;
   const other = (v.others || []).reduce((a, o) => a + (+o.amount || 0), 0);
-  const remB = remA - (+v.bilty || 0) - instCo - other - (+v.bonus || 0);
+  const remB = C.r2(remA - (+v.bilty || 0) - instCo - other - (+v.bonus || 0));
   const payees = (v.payees || []).filter(p => +p.note);
   const credit = payees.reduce((a, p) => a + (+p.note), 0);
-  return { sale, discount, remA, instCo, instSpo, other, remB, payees, credit, net: remB - credit };
+  return { sale, discount, remA, instCo, instSpo, other, remB, payees, credit, net: C.r2(remB - credit) };
 };
 C.roundTo = (x, step) => step > 0 ? Math.round(x / step) * step : Math.round(x);
 
@@ -1246,10 +1246,10 @@ function buildVoucher(rec) {
   if (d.fm && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
   (d.spos || []).forEach(p => { const amt = p.fixed ? p.fixed : C.roundTo(sale * (p.pct || 0) / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
-    sale, discPct: s.discElegant / 100, bilty: 0, bonus: A.finalClaim, others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
+    sale, discPct: s.discElegant / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
 }
-const neg = n => n < 0 ? '(' + fmt(-n) + ')' : fmt(n);
+const neg = (n, d = 0) => n < 0 ? '(' + fmt(-n, d) + ')' : fmt(n, d);
 function voucherHTML(v) {
   const c = C.voucherCalc(v), inst = +v.instMonthly > 0;
   const rows = c.payees.map(p => { const idx = v.payees.indexOf(p), sh = (inst && idx === +v.instPayee) ? c.instSpo : 0; return { p, sh, pay: +p.note - sh }; });
@@ -1261,21 +1261,21 @@ function voucherHTML(v) {
   <div class="r-band">DISTRIBUTOR</div>
   <div class="r-l"><span>Distributor</span><b>${esc(v.distributor)}</b></div><div class="r-l"><span>City</span><b>${esc(v.city)}</b></div><div class="r-l"><span>Voucher no.</span><b>${esc(v.no || nextNo())}</b></div>
   <div class="r-band">A · SALE AND DISCOUNT</div>
-  <div class="r-l"><span>Sale of the month</span><span>${fmt(c.sale)}</span></div><div class="r-l"><span>Less distribution discount</span><span>${neg(-c.discount)}</span></div><div class="r-l b"><span>Remaining amount</span><span>${fmt(c.remA)}</span></div>
+  <div class="r-l"><span>Sale of the month</span><span>${fmt(c.sale, 2)}</span></div><div class="r-l"><span>Less distribution discount</span><span>${neg(-c.discount, 2)}</span></div><div class="r-l b"><span>Remaining amount</span><span>${fmt(c.remA, 2)}</span></div>
   <div class="r-band">B · DEDUCTIONS: BILTY, BIKE INSTALLMENT, OTHER EXPENSES</div>
-  <div class="r-l"><span>Remaining amount (from A)</span><span>${fmt(c.remA)}</span></div>
+  <div class="r-l"><span>Remaining amount (from A)</span><span>${fmt(c.remA, 2)}</span></div>
   ${+v.bilty ? `<div class="r-l"><span>Less bilty</span><span>${neg(-v.bilty)}</span></div>` : ''}
   ${inst ? `<div class="r-l"><span>Less bike installment, company share (monthly ${fmt(v.instMonthly)})</span><span>${neg(-c.instCo)}</span></div>` : ''}
   ${others}${bonusLine}
-  <div class="r-l b"><span>Remaining amount after deductions</span><span>${fmt(Math.round(c.remB))}</span></div>
+  <div class="r-l b"><span>Remaining amount after deductions</span><span>${fmt(c.remB, 2)}</span></div>
   <div class="r-band">C · CREDIT NOTES: SM, ASM AND SPOs</div>
   <table class="r-t"><thead><tr><th>PAY TO</th><th>DESIGNATION</th><th class="n">CREDIT NOTE</th>${inst ? '<th class="n">SALARY SHARE</th>' : ''}<th class="n">PAY AMOUNT</th></tr></thead><tbody>
   ${rows.map(r => `<tr><td>${esc(r.p.name)}</td><td>${esc(r.p.desig)}</td><td class="n">${fmt(r.p.note)}</td>${inst ? `<td class="n">${r.sh ? fmt(r.sh) : ''}</td>` : ''}<td class="n"><b>${fmt(r.pay)}</b></td></tr>`).join('')}
   <tr class="tot"><td colspan="2">Total</td><td class="n">${fmt(c.credit)}</td>${inst ? `<td class="n">${fmt(rows.reduce((a, r) => a + r.sh, 0))}</td>` : ''}<td class="n">${fmt(rows.reduce((a, r) => a + r.pay, 0))}</td></tr></tbody></table>
   <div style="height:16px"></div>
-  <div class="r-l b"><span>Remaining amount (from B)</span><span>${fmt(Math.round(c.remB))}</span></div>
+  <div class="r-l b"><span>Remaining amount (from B)</span><span>${fmt(c.remB, 2)}</span></div>
   <div class="r-l"><span>Less credit notes (total, paid to the people listed above)</span><span>${neg(-c.credit)}</span></div>
-  <div class="r-net"><span>NET PAYABLE BY DISTRIBUTOR (Rs)</span><span>${fmt(Math.round(c.net))}</span></div>
+  <div class="r-net"><span>NET PAYABLE BY DISTRIBUTOR (Rs)</span><span>${fmt(c.net, 2)}</span></div>
   <div class="r-words">In words: ${esc(C.words(c.net))}</div>
   <div class="r-band" style="background:none;color:#666;font-size:9px;margin-top:22px">PAYEES: NAME, DESIGNATION AND SIGNATURE</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px"><div>${sign}</div>
@@ -1284,7 +1284,7 @@ function voucherHTML(v) {
    ${v.approved ? `<div class="ln" style="margin-top:36px"><b style="color:#555">APPROVED BY</b><div style="font-weight:700;color:#222;margin-top:8px;font-size:10px">${esc(v.approved.name)}</div><div style="margin-top:8px">${esc(v.approved.title)}</div></div>` : ''}</div></div></div>`;
 }
 function viewVouchers() {
-  const hist = DB.vouchers.map(h => { const c = C.voucherCalc(h.spec); return `<tr><td><b>${esc(h.no)}</b></td><td>${esc(h.spec.distributor)}</td><td>${esc(h.spec.from)} to ${esc(h.spec.to)}</td><td class="n">${fmt(Math.round(c.net))}</td><td>${h.date}</td><td class="acts"><button data-act="v_reprint" data-no="${esc(h.no)}">Print again</button><button data-act="v_edit_hist" data-no="${esc(h.no)}">Open</button></td></tr>`; }).join('');
+  const hist = DB.vouchers.map(h => { const c = C.voucherCalc(h.spec); return `<tr><td><b>${esc(h.no)}</b></td><td>${esc(h.spec.distributor)}</td><td>${esc(h.spec.from)} to ${esc(h.spec.to)}</td><td class="n">${fmt(c.net, 2)}</td><td>${h.date}</td><td class="acts"><button data-act="v_reprint" data-no="${esc(h.no)}">Print again</button><button data-act="v_edit_hist" data-no="${esc(h.no)}">Open</button></td></tr>`; }).join('');
   const hh = `<h3>Issued vouchers</h3>${hist ? `<table class="t"><thead><tr><th>No.</th><th>Distributor</th><th>Period</th><th>Net payable</th><th>Date</th><th></th></tr></thead><tbody>${hist}</tbody></table>` : '<p class="mut">None yet. Next number: <b>' + nextNo() + '</b></p>'}`;
   const v = ui.vd;
   if (!v) return `<p class="mut">Pick "Voucher" on a row in the SSR tab. The credit notes are filled from the distributor's settings. You can change anything before printing.</p>${hh}`;
@@ -1307,7 +1307,7 @@ function viewVouchers() {
     <h4>Signatures</h4><div class="grid2"><label>Prepared by<input ${f('prepared.name', v.prepared.name)}></label><label>Title<input ${f('prepared.title', v.prepared.title)}></label>
       <label>Approved by (leave empty to drop)<input ${f('approved.name', v.approved ? v.approved.name : '')}></label><label>Title<input ${f('approved.title', v.approved ? v.approved.title : '')}></label></div>
     <div class="row"><button class="pri" data-act="v_print">${v.no ? 'Print / Save PDF' : 'Issue ' + nextNo() + ' and print / save PDF'}</button><button data-act="v_close">Close</button></div>
-    <p class="mut">Net payable Rs <b>${fmt(Math.round(c.net))}</b> · ${esc(C.words(c.net))}</p>
+    <p class="mut">Net payable Rs <b>${fmt(c.net, 2)}</b> · ${esc(C.words(c.net))}</p>
   </div><div class="vprev"><div class="r-wrap">${voucherHTML(v)}</div></div></div>${hh}`;
 }
 function setPath(o, path, val) { const p = path.split('.'); let t = o; for (let i = 0; i < p.length - 1; i++) { if (t[p[i]] == null) t[p[i]] = {}; t = t[p[i]]; } t[p[p.length - 1]] = val; }
