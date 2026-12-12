@@ -8,7 +8,7 @@ nav button.on{background:#14524e;color:#fff}nav button i{font-style:normal;font-
 main{max-width:1320px;margin:0 auto;padding:18px 22px 60px}
 .mut{color:#6a7d7a;font-size:12.5px}h3{margin:14px 0 6px;color:#14524e}h4{margin:12px 0 4px}
 button,.btn{font:inherit;border:1px solid #b9c8c5;background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;color:#1d2b2a;display:inline-block}
-@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}.hbar{margin:6px 0}.slcs{display:flex;flex-direction:column;gap:6px;margin:6px 0}.slc .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}button.chip{padding:3px 9px;border-radius:14px;font-size:13px;background:#e8eefb}button.chip.sel{background:#14524e;color:#fff;border-color:#14524e}.cards.ch{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}.card.chart h4{margin:0 0 4px}.pie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pie .leg{font-size:13px}.card.chart table button.x{border:0;background:none;padding:2px 0;white-space:nowrap;text-align:left}.card.chart td button.x{white-space:normal}.ef{margin:2px;padding:3px 8px;font-size:13px;text-align:left}.ef.miss{border-color:#c62828;background:#fdecec}.ef.miss b{color:#c62828}.efrow{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:4px 0}.edf{display:inline-flex;align-items:center;gap:4px;margin:2px}.edf input{width:150px}.pnrow{display:flex;gap:6px;align-items:center}.pnrow .pnh{flex:1}.pne{flex:none}.card.pn.selc{border-color:#14524e;background:#e5f4ec}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
+@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}.hbar{margin:6px 0}.slcs{display:flex;flex-direction:column;gap:6px;margin:6px 0}.slc .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}button.chip{padding:3px 9px;border-radius:14px;font-size:13px;background:#e8eefb}button.chip.sel{background:#14524e;color:#fff;border-color:#14524e}.cards.ch{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}.card.chart h4{margin:0 0 4px}.pie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pie .leg{font-size:13px}.card.chart table button.x{border:0;background:none;padding:2px 0;white-space:nowrap;text-align:left}.card.chart td button.x{white-space:normal}.ef{margin:2px;padding:3px 8px;font-size:13px;text-align:left}.ef.miss{border-color:#c62828;background:#fdecec}.ef.miss b{color:#c62828}.efrow{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:4px 0}.edf{display:inline-flex;align-items:center;gap:4px;margin:2px}.edf input{width:150px}.pnrow{display:flex;gap:6px;align-items:center}.pnrow .pnh{flex:1}.pne{flex:none}.card.pn.selc{border-color:#14524e;background:#e5f4ec}.t.cmp td.stk,.t.cmp th.stk{position:sticky;left:0;background:#fff;z-index:1;min-width:130px}.cbest{background:#e5f4ec;color:#1a7f37;font-weight:600}.cworst{background:#fdecec;color:#c62828}.t.cmp tr.sel td{background:#f3f8f7}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
 button.x{color:#b02a2a;padding:2px 8px}button.on{background:#14524e;color:#fff}
 input,select,textarea{font:inherit;border:1px solid #b9c8c5;border-radius:5px;padding:4px 7px;background:#fff;max-width:100%}
 input.sm{width:84px}input.xs{width:44px}input.wide{width:100%;min-width:260px}
@@ -1157,16 +1157,17 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['panel', 'Home'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
+const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 function render() {
   const app = $('#app'); if (!app) return;
+  if (ui.tab === 'compare' && SSRS.length < 2) ui.tab = 'ssr';
   if (ui.tab === 'panel' && !SSRS.length) ui.tab = 'ssr'; // Home is active only when at least one SSR is added
-  const views = { panel: viewPanel, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
+  const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   app.innerHTML = `<header><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><div class="mut">SSR check, bonus, vouchers, price lists and orders in one place. Works offline.</div></div></div>
-    <nav>${NAV.filter(n => n[0] !== 'panel' || SSRS.length).map(n => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-act="tab" data-tab="${n[0]}">${n[1]}${n[0] === 'ssr' && SSRS.length ? ` <i>${readyN}/${SSRS.length}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><button data-act="db_update" title="Get the latest prices, bonus schemes and distributors from the database folder">Download update</button><button data-act="bk_now" title="Back up everything Desk worked on">Back up data</button></header>
+    <nav>${NAV.filter(n => (n[0] !== 'panel' || SSRS.length) && (n[0] !== 'compare' || SSRS.length > 1)).map(n => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-act="tab" data-tab="${n[0]}">${n[1]}${n[0] === 'ssr' && SSRS.length ? ` <i>${readyN}/${SSRS.length}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><button data-act="db_update" title="Get the latest prices, bonus schemes and distributors from the database folder">Download update</button><button data-act="bk_now" title="Back up everything Desk worked on">Back up data</button></header>
     <main>${(views[ui.tab] || viewSSR)()}</main>`;
   bindDrops();
   window.scrollTo(0, y);
@@ -1889,6 +1890,35 @@ CHG.pn = el => {
   saveAll(); render(); toast('Saved ' + (f === 'name' ? 'name' : 'contact') + (val ? ': ' + val : ' (empty)'));
 };
 
+/* ---- compare tab (#3): distributors side by side for a month, or one distributor across months ---- */
+function cmpAgg(rs) {
+  const o = { sale: 0, claim: 0, purchase: 0, sold: 0, bonus: 0, closing: 0, closingVal: 0, ret: 0, gaps: 0, negs: 0, invalid: 0 };
+  rs.forEach(r => { const A = r.A; o.sale += +A.sale || 0; o.claim += +A.finalClaim || 0; o.gaps += A.gaps.length; o.negs += A.negs.length; o.invalid += A.invalid.length;
+    (A.rows || []).forEach(x => { o.purchase += +x.purchase || 0; o.sold += +x.net0 || 0; o.bonus += +x.bonus || 0; o.closing += +x.closing || 0; o.closingVal += +x.closingVal || (+x.closing || 0) * (x.tp || 0); o.ret += (+x.pret || 0) + (+x.sret || 0); }); });
+  o.pct = o.sale ? o.claim / o.sale * 100 : 0; o.cover = o.sold > 0 ? o.closing / o.sold * 30 : null; return o;
+}
+const CMP_M = [['sale', 'Net sale (Rs)', v => fmt(v), 'hi'], ['purchase', 'Purchase (units)', v => fmt(v), null], ['sold', 'Sold (units)', v => fmt(v), 'hi'], ['bonus', 'Bonus given (units)', v => fmt(v), null],
+  ['claim', 'Final bonus claim (Rs)', v => fmt(v, 2), null], ['pct', 'Claim % of sale', v => v.toFixed(2) + '%', 'lo'], ['closing', 'Closing stock (units)', v => fmt(v), null], ['closingVal', 'Closing stock (Rs)', v => fmt(v), null],
+  ['cover', 'Stock cover (days)', v => v == null ? '-' : Math.round(v), 'lo'], ['ret', 'Returns (units)', v => fmt(v), 'lo'], ['gaps', 'Stock gaps', v => fmt(v), 'lo'], ['negs', 'Negative stock', v => fmt(v), 'lo'], ['invalid', 'Invalid bonus products', v => fmt(v), 'lo']];
+function viewCompare() {
+  const all = hfRows(), months = [...new Set(all.map(r => r.ym))].sort().reverse(), dnames = [...new Set(all.map(r => r.name))].sort();
+  const mode = ui.cmode || 'dist'; if (!ui.cm || !months.includes(ui.cm)) ui.cm = months[0]; if (!ui.cd || !dnames.includes(ui.cd)) ui.cd = dnames[0];
+  if (!ui.cmet) ui.cmet = 'sale';
+  let cols;
+  if (mode === 'dist') cols = dnames.map(n => ({ label: n, ag: cmpAgg(all.filter(r => r.ym === ui.cm && r.name === n)), has: all.some(r => r.ym === ui.cm && r.name === n) })).filter(c => c.has);
+  else cols = months.slice().reverse().map(m => ({ label: ymLabel(m), ag: cmpAgg(all.filter(r => r.ym === m && r.name === ui.cd)), has: all.some(r => r.ym === m && r.name === ui.cd) })).filter(c => c.has);
+  const best = (k, dir) => { const vs = cols.map(c => c.ag[k]).filter(v => v != null); if (cols.length < 2 || !vs.length) return {}; return { b: dir === 'hi' ? Math.max(...vs) : Math.min(...vs), w: dir === 'hi' ? Math.min(...vs) : Math.max(...vs) }; };
+  const head = `<tr><th class="stk">Measure</th>${cols.map(c => `<th class="n">${esc(c.label)}</th>`).join('')}</tr>`;
+  const body = CMP_M.map(([k, l, f, dir]) => { const bw = dir ? best(k, dir) : {}; return `<tr class="${ui.cmet === k ? 'sel' : ''}"><td class="stk"><button class="x" data-act="cmp_met" data-k="${k}" style="color:#1d2b2a;text-align:left">${l}</button></td>${cols.map(c => { const v = c.ag[k]; const cls = bw.b != null && v === bw.b && bw.b !== bw.w ? 'cbest' : bw.w != null && v === bw.w && bw.b !== bw.w ? 'cworst' : ''; return `<td class="n ${cls}">${f(v)}</td>`; }).join('')}</tr>`; }).join('');
+  const mdef = CMP_M.find(m => m[0] === ui.cmet), items = cols.map(c => ({ label: c.label, key: c.label, v: Math.max(0, +c.ag[ui.cmet] || 0) })).sort((a, b) => mode === 'dist' ? b.v - a.v : 0);
+  return `<h3>Compare</h3><div class="row"><button class="${mode === 'dist' ? 'on' : ''}" data-act="cmp_mode" data-m="dist">Distributors, one month</button><button class="${mode === 'month' ? 'on' : ''}" data-act="cmp_mode" data-m="month">One distributor, all months</button></div>
+  <div class="row">${mode === 'dist' ? `<label>Month <select data-chg="cmp_sel" data-k="cm">${months.map(m => `<option value="${m}" ${ui.cm === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></label>` : `<label>Distributor <select data-chg="cmp_sel" data-k="cd">${dnames.map(n => `<option ${ui.cd === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`}</div>
+  ${cols.length ? `<p class="mut"><span class="cbest">green</span> = best, <span class="cworst">red</span> = weakest. Tap a measure to chart it.</p><div style="overflow-x:auto"><table class="t cmp"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+  <div class="card chart"><h4>${esc(mdef[1])}</h4>${svgHBars(items, 'cmp', {}, '')}</div>` : '<p class="mut">No SSR for this choice.</p>'}`;
+}
+ACT.cmp_mode = el => { ui.cmode = el.dataset.m; render(); return false; };
+ACT.cmp_met = el => { ui.cmet = el.dataset.k; render(); return false; };
+CHG.cmp_sel = el => { ui[el.dataset.k] = el.value; render(); };
 /* ---- distributors ---- */
 function viewDists() {
   const rows = DB.dists.map(d => `<tr><td><b>${esc(d.name)}</b><div class="mut">${esc((d.ssrNames || []).join('; '))}</div></td><td>${esc(d.city || '')}</td><td>${d.asm ? esc(d.asm) : '<span class="tag bad">ASM?</span>'}</td><td>${esc(d.group || '')}</td>
