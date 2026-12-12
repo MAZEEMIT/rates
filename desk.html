@@ -1075,8 +1075,10 @@ function viewSSR() {
       <td><span class="tag ${st[1]}">${st[0]}</span></td>
       <td class="acts"><button data-act="open" data-id="${rec.id}">Open</button><button data-act="mkv" data-id="${rec.id}">Voucher</button><button data-act="rep_ssr" data-id="${rec.id}">SSR report</button><button data-act="rep_claim" data-id="${rec.id}">Claim report</button><button class="x" data-act="del_ssr" data-id="${rec.id}" title="Remove">&times;</button></td></tr>`;
   }).join('');
+  const dash = SSRS.length ? viewDash() : '';
   return `<div class="drop" id="drop"><b>Drop SSR PDFs here</b> or <label class="lnk">choose files<input type="file" id="fpick" accept="application/pdf" multiple hidden></label>
     <div class="mut">Any number at once. Each file is read in your browser. Nothing is uploaded anywhere.</div></div>
+  ${dash}
   ${SSRS.length ? `<div class="batch"><button data-act="batch_v">Print all ready vouchers</button><button data-act="batch_c">Print all claim reports</button><button data-act="batch_s">Print all SSR reports</button><button data-act="export_sum">Download summary (CSV)</button></div>
   <table class="t"><thead><tr><th>Distributor</th><th>ASM</th><th>Month</th><th>Net sale</th><th>Stock gaps</th><th>Negatives</th><th>Invalid bonus</th><th>Final claim</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mut">No SSR yet.</p>'}
   <div id="detail">${ui.sel ? detail(SSRS.find(r => r.id === ui.sel)) : ''}</div>`;
@@ -1757,7 +1759,7 @@ function svgHBars(items, k, F) { // items: [{label,v,key}] sorted desc
   return `<svg viewBox="0 0 ${W} ${items.length * rh + 4}" width="100%" role="img">${items.map((it, i) => { const w = (W - lw - 50) * it.v / mx, sel = (F[k] || []).includes(it.key);
     return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: Rs ${fmt(it.v)}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}</text></g>`; }).join('')}</svg>`;
 }
-function viewPanel() {
+function viewDash() {
   const all = hfRows(), F = ui.hf = ui.hf || {}, rows = all.filter(r => hfPass(r, F));
   const sum = (a, f) => a.reduce((t, r) => t + (+f(r) || 0), 0), sale = sum(rows, r => r.A.sale), claim = sum(rows, r => r.A.finalClaim);
   const names = new Set(rows.map(r => r.name.toLowerCase())), vs = DB.vouchers.filter(v => v.spec && names.has(String(v.spec.distributor || '').toLowerCase())).length;
@@ -1769,16 +1771,32 @@ function viewPanel() {
   const dists = by('name', r => r.A.sale).sort((a, b) => b.v - a.v);
   const grp = by('grp', r => r.A.sale).sort((a, b) => b.v - a.v), st = by('st', r => 1).sort((a, b) => b.v - a.v), asm = by('asm', r => r.A.sale).sort((a, b) => b.v - a.v);
   const box = (t, inner) => `<div class="card chart"><h4>${t}</h4>${inner}</div>`;
-  const people = [...new Map(rows.map(r => [r.d.id || r.name, r])).values()].filter(r => r.d.id).map(r => { const d = r.d, open = ui.pnOpen === d.id, mine = rows.filter(x => x.d.id === d.id);
-    return `<div class="card pn ${open ? 'open' : ''}"><button class="pnh" data-act="pn_open" data-id="${d.id}"><b>${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span> <span class="tag ${r.st === 'Ready' ? 'ok' : r.st === 'Needs ASM' ? 'bad' : 'warn'}">${esc(r.st)}</span><div class="mut">Sale Rs ${fmt(sum(mine, x => x.A.sale))} · Final claim Rs ${fmt(sum(mine, x => x.A.finalClaim), 2)} · ${DB.vouchers.filter(v => v.spec && String(v.spec.distributor || '').toLowerCase() === d.name.toLowerCase()).length} voucher(s)</div></button>
-      ${open ? `<div class="pnb"><p>Stock gaps ${sum(mine, x => x.A.gaps.length)} · Negatives ${sum(mine, x => x.A.negs.length)} · Invalid bonus products ${sum(mine, x => x.A.invalid.length)}</p>${peopleRows(d)}</div>` : ''}</div>`; }).join('');
   const active = HF_KEYS.some(k => (F[k[0]] || []).length);
-  return `<div class="hbar"><b>AMSAL Home</b> <span class="mut">Data as of ${esc(new Date().toLocaleString())}</span>${active ? ' <button data-act="hf_c" data-k="*">Clear all filters</button>' : ''}</div>
+  return `<div class="hbar"><b>Dashboard</b> <span class="mut">Data as of ${esc(new Date().toLocaleString())}</span>${active ? ' <button data-act="hf_c" data-k="*">Clear all filters</button>' : ''}</div>
   <div class="slcs">${HF_KEYS.map(slicer).join('')}</div>
   <div class="cards">${tile('Distributors', names.size)}${tile('SSRs', rows.length)}${tile('Net sale', 'Rs ' + fmtK(sale))}${tile('Final bonus claim', 'Rs ' + fmtK(claim))}${tile('Claim % of sale', sale ? (claim / sale * 100).toFixed(1) + '%' : '-')}${tile('Stock gaps', sum(rows, r => r.A.gaps.length))}${tile('Negative stock', sum(rows, r => r.A.negs.length))}${tile('Vouchers issued', vs)}</div>
   <div class="cards ch">${box('Sale and claim by month', svgBarsLine(months, F))}${box('Sale share by distributor', svgPie(dists, 'name', F))}${box('Top distributors by sale', svgHBars(dists.slice(0, 8), 'name', F))}${box('SSR status', svgPie(st, 'st', F))}${box('Sale by group', svgPie(grp, 'grp', F))}${box('Sale by ASM', svgHBars(asm.slice(0, 8), 'asm', F))}</div>
-  <p class="mut">Tap any bar, slice or chip to filter everything. Tap again to undo. Tap a distributor below to see and add its ASM, SPO and FM.</p>${people || '<p class="mut">Nothing matches these filters.</p>'}`;
+  <p class="mut">Tap any bar, slice or chip to filter everything. Tap again to undo.</p>`;
 }
+function viewPanel() {
+  const yms = [...new Set(SSRS.map(r => r.ym).filter(Boolean))].sort().reverse();
+  if (ui.pnMonth === undefined || (ui.pnMonth && !yms.includes(ui.pnMonth))) ui.pnMonth = yms[0] || '';
+  const rows = panelData(ui.pnMonth), f = ui.pnFilter || 'all';
+  const have = rows.filter(x => x.rec), sum = k => have.reduce((a, x) => a + (+x.A[k] || 0), 0);
+  const cnt = { all: rows.length, ready: rows.filter(x => x.st[1] === 'ok').length, warn: rows.filter(x => x.st[1] === 'warn').length, bad: rows.filter(x => x.st[1] === 'bad').length, none: rows.filter(x => !x.rec).length };
+  const card = (k, label, val) => `<button class="card ${f === k ? 'sel' : ''}" data-act="pn_filter" data-k="${k}"><div class="mut">${label}</div><b>${val}</b></button>`;
+  const shown = rows.filter(x => f === 'all' || (f === 'ready' && x.st[1] === 'ok') || (f === 'warn' && x.st[1] === 'warn') || (f === 'bad' && x.st[1] === 'bad') || (f === 'none' && !x.rec));
+  const list = shown.map(x => { const d = x.d, open = ui.pnOpen === d.id;
+    return `<div class="card pn ${open ? 'open' : ''}"><button class="pnh" data-act="pn_open" data-id="${d.id}"><b>${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span>
+      <span class="tag ${x.st[1]}">${esc(x.st[0])}</span><div class="mut">${x.rec ? 'Sale Rs ' + fmt(x.A.sale) + ' · Final claim Rs ' + fmt(x.A.finalClaim, 2) : 'No SSR for this month'} · ${x.vs} voucher${x.vs === 1 ? '' : 's'} issued</div></button>
+      ${open ? `<div class="pnb">${x.rec ? `<p>Stock gaps ${x.A.gaps.length} · Negatives ${x.A.negs.length} · Invalid bonus products ${x.A.invalid.length}</p>` : ''}${peopleRows(d)}</div>` : ''}</div>`; }).join('');
+  return `<h3>Home</h3><div class="row"><label>Month <select data-chg="pnm">${yms.map(m => `<option value="${m}" ${ui.pnMonth === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}<option value="" ${ui.pnMonth ? '' : 'selected'}>All months</option></select></label></div>
+  <div class="cards">${card('all', 'Distributors', cnt.all)}${card('ready', 'Ready', cnt.ready)}${card('warn', 'Need confirmation', cnt.warn)}${card('bad', 'Need ASM', cnt.bad)}${card('none', 'No SSR', cnt.none)}</div>
+  <div class="cards"><div class="card"><div class="mut">Net sale</div><b>Rs ${fmt(sum('sale'))}</b></div><div class="card"><div class="mut">Final bonus claim</div><b>Rs ${fmt(sum('finalClaim'), 2)}</b></div><div class="card"><div class="mut">Vouchers issued</div><b>${rows.reduce((a, x) => a + x.vs, 0)}</b></div></div>
+  <p class="mut">Tap a card to filter. Tap a distributor to see and add its ASM, SPO and FM names and contacts.</p>${list || '<p class="mut">Nothing in this filter.</p>'}`;
+}
+ACT.pn_filter = el => { ui.pnFilter = ui.pnFilter === el.dataset.k ? 'all' : el.dataset.k; render(); return false; };
+CHG.pnm = el => { ui.pnMonth = el.value; render(); };
 ACT.hf_t = el => { const F = ui.hf = ui.hf || {}, k = el.dataset.k, v = el.dataset.v, a = F[k] || []; F[k] = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); render(); return false; };
 ACT.hf_c = el => { if (el.dataset.k === '*') ui.hf = {}; else (ui.hf = ui.hf || {})[el.dataset.k] = []; render(); return false; };
 ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
