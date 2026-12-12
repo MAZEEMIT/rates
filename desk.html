@@ -8,7 +8,7 @@ nav button.on{background:#14524e;color:#fff}nav button i{font-style:normal;font-
 main{max-width:1320px;margin:0 auto;padding:18px 22px 60px}
 .mut{color:#6a7d7a;font-size:12.5px}h3{margin:14px 0 6px;color:#14524e}h4{margin:12px 0 4px}
 button,.btn{font:inherit;border:1px solid #b9c8c5;background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;color:#1d2b2a;display:inline-block}
-@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
+@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}.hbar{margin:6px 0}.slcs{display:flex;flex-direction:column;gap:6px;margin:6px 0}.slc .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}button.chip{padding:3px 9px;border-radius:14px;font-size:13px;background:#e8eefb}button.chip.sel{background:#14524e;color:#fff;border-color:#14524e}.cards.ch{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}.card.chart h4{margin:0 0 4px}.pie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pie .leg{font-size:13px}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
 button.x{color:#b02a2a;padding:2px 8px}button.on{background:#14524e;color:#fff}
 input,select,textarea{font:inherit;border:1px solid #b9c8c5;border-radius:5px;padding:4px 7px;background:#fff;max-width:100%}
 input.sm{width:84px}input.xs{width:44px}input.wide{width:100%;min-width:260px}
@@ -1155,15 +1155,16 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['panel', 'Panel'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
+const NAV = [['panel', 'Home'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 function render() {
   const app = $('#app'); if (!app) return;
+  if (ui.tab === 'panel' && !SSRS.length) ui.tab = 'ssr'; // Home is active only when at least one SSR is added
   const views = { panel: viewPanel, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   app.innerHTML = `<header><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><div class="mut">SSR check, bonus, vouchers, price lists and orders in one place. Works offline.</div></div></div>
-    <nav>${NAV.map(n => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-act="tab" data-tab="${n[0]}">${n[1]}${n[0] === 'ssr' && SSRS.length ? ` <i>${readyN}/${SSRS.length}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><button data-act="db_update" title="Get the latest prices, bonus schemes and distributors from the database folder">Download update</button><button data-act="bk_now" title="Back up everything Desk worked on">Back up data</button></header>
+    <nav>${NAV.filter(n => n[0] !== 'panel' || SSRS.length).map(n => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-act="tab" data-tab="${n[0]}">${n[1]}${n[0] === 'ssr' && SSRS.length ? ` <i>${readyN}/${SSRS.length}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><button data-act="db_update" title="Get the latest prices, bonus schemes and distributors from the database folder">Download update</button><button data-act="bk_now" title="Back up everything Desk worked on">Back up data</button></header>
     <main>${(views[ui.tab] || viewSSR)()}</main>`;
   bindDrops();
   window.scrollTo(0, y);
@@ -1719,26 +1720,68 @@ function peopleRows(d) {
     + `<div class="row"><button data-act="pn_add" data-id="${d.id}" data-role="spo">+ Add SPO</button>${d.fm ? '' : `<button data-act="pn_add" data-id="${d.id}" data-role="fm">+ Add FM</button>`}</div>
     <p class="mut">New SPO and FM start with no pay rule, so they add nothing to a voucher until you set their pay in Distributors &gt; Edit.</p>`;
 }
-function viewPanel() {
-  const yms = [...new Set(SSRS.map(r => r.ym).filter(Boolean))].sort().reverse();
-  if (ui.pnMonth === undefined || (ui.pnMonth && !yms.includes(ui.pnMonth))) ui.pnMonth = yms[0] || '';
-  const rows = panelData(ui.pnMonth), f = ui.pnFilter || 'all';
-  const have = rows.filter(x => x.rec), sum = k => have.reduce((a, x) => a + (+x.A[k] || 0), 0);
-  const cnt = { all: rows.length, ready: rows.filter(x => x.st[1] === 'ok').length, warn: rows.filter(x => x.st[1] === 'warn').length, bad: rows.filter(x => x.st[1] === 'bad').length, none: rows.filter(x => !x.rec).length };
-  const card = (k, label, val) => `<button class="card ${f === k ? 'sel' : ''}" data-act="pn_filter" data-k="${k}"><div class="mut">${label}</div><b>${val}</b></button>`;
-  const shown = rows.filter(x => f === 'all' || (f === 'ready' && x.st[1] === 'ok') || (f === 'warn' && x.st[1] === 'warn') || (f === 'bad' && x.st[1] === 'bad') || (f === 'none' && !x.rec));
-  const list = shown.map(x => { const d = x.d, open = ui.pnOpen === d.id;
-    return `<div class="card pn ${open ? 'open' : ''}"><button class="pnh" data-act="pn_open" data-id="${d.id}"><b>${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span>
-      <span class="tag ${x.st[1]}">${esc(x.st[0])}</span><div class="mut">${x.rec ? 'Sale Rs ' + fmt(x.A.sale) + ' · Final claim Rs ' + fmt(x.A.finalClaim, 2) : 'No SSR for this month'} · ${x.vs} voucher${x.vs === 1 ? '' : 's'} issued</div></button>
-      ${open ? `<div class="pnb">${x.rec ? `<p>Stock gaps ${x.A.gaps.length} · Negatives ${x.A.negs.length} · Invalid bonus products ${x.A.invalid.length}</p>` : ''}${peopleRows(d)}</div>` : ''}</div>`; }).join('');
-  return `<h3>Panel</h3><div class="row"><label>Month <select data-chg="pnm">${yms.map(m => `<option value="${m}" ${ui.pnMonth === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}<option value="" ${ui.pnMonth ? '' : 'selected'}>All months</option></select></label></div>
-  <div class="cards">${card('all', 'Distributors', cnt.all)}${card('ready', 'Ready', cnt.ready)}${card('warn', 'Need confirmation', cnt.warn)}${card('bad', 'Need ASM', cnt.bad)}${card('none', 'No SSR', cnt.none)}</div>
-  <div class="cards"><div class="card"><div class="mut">Net sale</div><b>Rs ${fmt(sum('sale'))}</b></div><div class="card"><div class="mut">Final bonus claim</div><b>Rs ${fmt(sum('finalClaim'), 2)}</b></div><div class="card"><div class="mut">Vouchers issued</div><b>${rows.reduce((a, x) => a + x.vs, 0)}</b></div></div>
-  <p class="mut">Tap a card to filter. Tap a distributor to see and add its ASM, SPO and FM names and contacts.</p>${list || '<p class="mut">Nothing in this filter.</p>'}`;
+const PAL = ['#14524e', '#e07b39', '#4472c4', '#a5a5a5', '#ffc000', '#5b9bd5', '#70ad47', '#7b4fa3'];
+const fmtK = v => { v = +v || 0; const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v)); };
+const HF_KEYS = [['ym', 'Month'], ['name', 'Distributor'], ['asm', 'ASM'], ['grp', 'Group'], ['st', 'Status']];
+function hfRows() {
+  return SSRS.map(rec => {
+    const A = analyzeRec(rec), d = DB.dists.find(x => x.id === rec.distId) || {}, st = statusOf(rec, A);
+    return { rec, A, d, ym: rec.ym || '', name: d.name || rec.parsed.meta.name || 'Unknown', asm: d.asm || 'No ASM', grp: d.group || 'No group', st: st[0].indexOf('Needs ASM') === 0 ? 'Needs ASM' : st[1] === 'ok' ? 'Ready' : 'Needs confirmation' };
+  });
 }
-ACT.pn_filter = el => { ui.pnFilter = ui.pnFilter === el.dataset.k ? 'all' : el.dataset.k; render(); return false; };
+const hfPass = (r, F) => HF_KEYS.every(k => !(F[k[0]] || []).length || F[k[0]].includes(r[k[0]]));
+const hfAttr = (k, v) => `data-act="hf_t" data-k="${k}" data-v="${esc(v)}"`;
+function svgBarsLine(items, F) { // items: [{label,key,v,line}] bars = v, line = second series
+  if (!items.length) return '<p class="mut">No data.</p>';
+  const W = 360, H = 170, L = 6, B = 26, T = 14, n = items.length, bw = Math.min(34, (W - L * 2) / n * 0.6), mx = Math.max(1, ...items.map(x => x.v)), ml = Math.max(1, ...items.map(x => x.line));
+  const x = i => L + (W - L * 2) * (i + 0.5) / n, yb = v => T + (H - T - B) * (1 - v / mx), yl = v => T + (H - T - B) * (1 - v / ml);
+  const bars = items.map((it, i) => `<g ${hfAttr('ym', it.key)} style="cursor:pointer"><title>${esc(it.label)}: sale Rs ${fmt(it.v)}, claim Rs ${fmt(it.line, 2)}</title><rect x="${x(i) - bw / 2}" y="${yb(it.v)}" width="${bw}" height="${H - B - yb(it.v)}" fill="${(F.ym || []).includes(it.key) ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${x(i)}" y="${yb(it.v) - 3}" font-size="9" text-anchor="middle" fill="#333">${fmtK(it.v)}</text><text x="${x(i)}" y="${H - 10}" font-size="9" text-anchor="middle" fill="#555">${esc(it.label)}</text></g>`).join('');
+  const pts = items.map((it, i) => x(i) + ',' + yl(it.line)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><line x1="${L}" x2="${W - L}" y1="${H - B}" y2="${H - B}" stroke="#ccc"/>${bars}<polyline points="${pts}" fill="none" stroke="#e07b39" stroke-width="2"/>${items.map((it, i) => `<circle cx="${x(i)}" cy="${yl(it.line)}" r="3" fill="#e07b39"/>`).join('')}</svg>
+  <div class="mut"><span style="color:#4472c4">&#9632;</span> Net sale &nbsp; <span style="color:#e07b39">&#9644;</span> Final claim</div>`;
+}
+function svgPie(items, k, F) { // items: [{label,v,key}]
+  const tot = items.reduce((a, x) => a + x.v, 0); if (!tot) return '<p class="mut">No data.</p>';
+  let ang = -Math.PI / 2; const R = 62, cx = 70, cy = 70, ri = 32;
+  const pt = (a, r) => (cx + r * Math.cos(a)).toFixed(2) + ' ' + (cy + r * Math.sin(a)).toFixed(2);
+  const sl = items.filter(x => x.v > 0).map((it, i) => {
+    const a0 = ang, a1 = ang + it.v / tot * 2 * Math.PI; ang = a1; const col = PAL[i % PAL.length], sel = (F[k] || []).includes(it.key);
+    const d = it.v / tot > 0.9999 ? `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${cy - R} L ${cx - 0.01} ${cy - ri} A ${ri} ${ri} 0 1 0 ${cx} ${cy - ri} Z` : `M ${pt(a0, R)} A ${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1, R)} L ${pt(a1, ri)} A ${ri} ${ri} 0 ${a1 - a0 > Math.PI ? 1 : 0} 0 ${pt(a0, ri)} Z`;
+    return { it, col, path: `<path d="${d}" fill="${col}" stroke="${sel ? '#000' : '#fff'}" stroke-width="${sel ? 2 : 1}" ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: ${fmtK(it.v)} (${(it.v / tot * 100).toFixed(0)}%)</title></path>` };
+  });
+  return `<div class="pie"><svg viewBox="0 0 140 140" width="140" height="140">${sl.map(x => x.path).join('')}</svg><div class="leg">${sl.map(x => `<div ${hfAttr(k, x.it.key)} style="cursor:pointer"><span style="color:${x.col}">&#9632;</span> ${esc(x.it.label)} <b>${(x.it.v / tot * 100).toFixed(0)}%</b></div>`).join('')}</div></div>`;
+}
+function svgHBars(items, k, F) { // items: [{label,v,key}] sorted desc
+  if (!items.length) return '<p class="mut">No data.</p>';
+  const mx = Math.max(1, ...items.map(x => x.v)), rh = 24, W = 360, lw = 110;
+  return `<svg viewBox="0 0 ${W} ${items.length * rh + 4}" width="100%" role="img">${items.map((it, i) => { const w = (W - lw - 50) * it.v / mx, sel = (F[k] || []).includes(it.key);
+    return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: Rs ${fmt(it.v)}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}</text></g>`; }).join('')}</svg>`;
+}
+function viewPanel() {
+  const all = hfRows(), F = ui.hf = ui.hf || {}, rows = all.filter(r => hfPass(r, F));
+  const sum = (a, f) => a.reduce((t, r) => t + (+f(r) || 0), 0), sale = sum(rows, r => r.A.sale), claim = sum(rows, r => r.A.finalClaim);
+  const names = new Set(rows.map(r => r.name.toLowerCase())), vs = DB.vouchers.filter(v => v.spec && names.has(String(v.spec.distributor || '').toLowerCase())).length;
+  const by = (key, f) => { const m = {}; rows.forEach(r => { const k = r[key]; (m[k] = m[k] || { label: key === 'ym' ? ymLabel(k) : k, key: k, v: 0, line: 0 }); m[k].v += +f(r) || 0; m[k].line += +r.A.finalClaim || 0; }); return Object.values(m); };
+  const slicer = ([k, label]) => { const opts = [...new Set(all.map(r => r[k]))].sort((a, b) => k === 'ym' ? b.localeCompare(a) : a.localeCompare(b)); if (opts.length < 2 && !(F[k] || []).length) return '';
+    return `<div class="slc"><b>${label}</b>${(F[k] || []).length ? ` <button class="x" data-act="hf_c" data-k="${k}">clear</button>` : ''}<div class="chips">${opts.map(o => `<button class="chip ${(F[k] || []).includes(o) ? 'sel' : ''}" ${hfAttr(k, o)}>${esc(k === 'ym' ? ymLabel(o) : o)}</button>`).join('')}</div></div>`; };
+  const tile = (l, v) => `<div class="card"><div class="mut">${l}</div><b>${v}</b></div>`;
+  const months = by('ym', r => r.A.sale).sort((a, b) => a.key.localeCompare(b.key));
+  const dists = by('name', r => r.A.sale).sort((a, b) => b.v - a.v);
+  const grp = by('grp', r => r.A.sale).sort((a, b) => b.v - a.v), st = by('st', r => 1).sort((a, b) => b.v - a.v), asm = by('asm', r => r.A.sale).sort((a, b) => b.v - a.v);
+  const box = (t, inner) => `<div class="card chart"><h4>${t}</h4>${inner}</div>`;
+  const people = [...new Map(rows.map(r => [r.d.id || r.name, r])).values()].filter(r => r.d.id).map(r => { const d = r.d, open = ui.pnOpen === d.id, mine = rows.filter(x => x.d.id === d.id);
+    return `<div class="card pn ${open ? 'open' : ''}"><button class="pnh" data-act="pn_open" data-id="${d.id}"><b>${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span> <span class="tag ${r.st === 'Ready' ? 'ok' : r.st === 'Needs ASM' ? 'bad' : 'warn'}">${esc(r.st)}</span><div class="mut">Sale Rs ${fmt(sum(mine, x => x.A.sale))} · Final claim Rs ${fmt(sum(mine, x => x.A.finalClaim), 2)} · ${DB.vouchers.filter(v => v.spec && String(v.spec.distributor || '').toLowerCase() === d.name.toLowerCase()).length} voucher(s)</div></button>
+      ${open ? `<div class="pnb"><p>Stock gaps ${sum(mine, x => x.A.gaps.length)} · Negatives ${sum(mine, x => x.A.negs.length)} · Invalid bonus products ${sum(mine, x => x.A.invalid.length)}</p>${peopleRows(d)}</div>` : ''}</div>`; }).join('');
+  const active = HF_KEYS.some(k => (F[k[0]] || []).length);
+  return `<div class="hbar"><b>AMSAL Home</b> <span class="mut">Data as of ${esc(new Date().toLocaleString())}</span>${active ? ' <button data-act="hf_c" data-k="*">Clear all filters</button>' : ''}</div>
+  <div class="slcs">${HF_KEYS.map(slicer).join('')}</div>
+  <div class="cards">${tile('Distributors', names.size)}${tile('SSRs', rows.length)}${tile('Net sale', 'Rs ' + fmtK(sale))}${tile('Final bonus claim', 'Rs ' + fmtK(claim))}${tile('Claim % of sale', sale ? (claim / sale * 100).toFixed(1) + '%' : '-')}${tile('Stock gaps', sum(rows, r => r.A.gaps.length))}${tile('Negative stock', sum(rows, r => r.A.negs.length))}${tile('Vouchers issued', vs)}</div>
+  <div class="cards ch">${box('Sale and claim by month', svgBarsLine(months, F))}${box('Sale share by distributor', svgPie(dists, 'name', F))}${box('Top distributors by sale', svgHBars(dists.slice(0, 8), 'name', F))}${box('SSR status', svgPie(st, 'st', F))}${box('Sale by group', svgPie(grp, 'grp', F))}${box('Sale by ASM', svgHBars(asm.slice(0, 8), 'asm', F))}</div>
+  <p class="mut">Tap any bar, slice or chip to filter everything. Tap again to undo. Tap a distributor below to see and add its ASM, SPO and FM.</p>${people || '<p class="mut">Nothing matches these filters.</p>'}`;
+}
+ACT.hf_t = el => { const F = ui.hf = ui.hf || {}, k = el.dataset.k, v = el.dataset.v, a = F[k] || []; F[k] = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); render(); return false; };
+ACT.hf_c = el => { if (el.dataset.k === '*') ui.hf = {}; else (ui.hf = ui.hf || {})[el.dataset.k] = []; render(); return false; };
 ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
-CHG.pnm = el => { ui.pnMonth = el.value; render(); };
 ACT.pn_add = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
   if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
