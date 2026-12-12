@@ -8,7 +8,7 @@ nav button.on{background:#14524e;color:#fff}nav button i{font-style:normal;font-
 main{max-width:1320px;margin:0 auto;padding:18px 22px 60px}
 .mut{color:#6a7d7a;font-size:12.5px}h3{margin:14px 0 6px;color:#14524e}h4{margin:12px 0 4px}
 button,.btn{font:inherit;border:1px solid #b9c8c5;background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;color:#1d2b2a;display:inline-block}
-@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
+@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
 button.x{color:#b02a2a;padding:2px 8px}button.on{background:#14524e;color:#fff}
 input,select,textarea{font:inherit;border:1px solid #b9c8c5;border-radius:5px;padding:4px 7px;background:#fff;max-width:100%}
 input.sm{width:84px}input.xs{width:44px}input.wide{width:100%;min-width:260px}
@@ -915,7 +915,7 @@ function saveAll() {
   try { const rp = (k, v) => k === '_t' ? undefined : v; localStorage.setItem(KEY_DB, JSON.stringify(DB, rp)); localStorage.setItem(KEY_SSR, JSON.stringify(SSRS, rp)); }
   catch (e) { toast('Could not save in this browser (storage full or blocked). Use Settings > Backup.', true); }
 }
-const ui = { tab: 'ssr', sel: null, sub: 'summary', pm: null, pg: 'All', q: '', bm: null, orderOut: null };
+const ui = { tab: 'panel', sel: null, sub: 'summary', pm: null, pg: 'All', q: '', bm: null, orderOut: null };
 function toast(msg, bad) {
   const t = $('#toast'); toast.n = (toast.n || 0) + 1; t.textContent = (bad ? '\u2715 ' : '\u2713 ') + msg; t.className = 'show' + (bad ? ' bad' : '');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 6000);
@@ -1155,11 +1155,11 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
+const NAV = [['panel', 'Panel'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 function render() {
   const app = $('#app'); if (!app) return;
-  const views = { ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
+  const views = { panel: viewPanel, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   app.innerHTML = `<header><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><div class="mut">SSR check, bonus, vouchers, price lists and orders in one place. Works offline.</div></div></div>
@@ -1701,6 +1701,65 @@ ACT.o_clear = () => { ui.otext = ''; ui.orderRun = false; ui.ofix = {}; ui.stock
 ACT.o_copy = () => { const t = $('#otout'); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value); toast('Copied'); };
 CHG.ofix = el => { ui.otext = $('#otext') ? $('#otext').value : ui.otext; (ui.ofix = ui.ofix || {})[el.dataset.raw] = el.value; render(); };
 CHG.ustock = el => { ui.useStock = el.checked; render(); };
+
+/* ---- interactive panel (#1) with people added on the spot (#2) ---- */
+const phoneOk = v => !v || /^[0-9+\-\s()]{6,20}$/.test(v);
+function panelData(ym) {
+  return DB.dists.map(d => {
+    const recs = SSRS.filter(r => r.distId === d.id && (!ym || r.ym === ym)).sort((a, b) => (b.added || 0) - (a.added || 0));
+    const rec = recs[0], A = rec ? analyzeRec(rec) : null, st = rec ? statusOf(rec, A) : ['No SSR this month', 'mut'];
+    const vs = DB.vouchers.filter(v => v.spec && String(v.spec.distributor || '').toLowerCase() === String(d.name || '').toLowerCase()).length;
+    return { d, rec, A, st, vs };
+  });
+}
+function peopleRows(d) {
+  const inp = (role, i, f, val, ph, type) => `<input ${type ? 'type="' + type + '"' : ''} value="${esc(val == null ? '' : val)}" placeholder="${ph}" data-chg="pn" data-id="${d.id}" data-role="${role}" data-i="${i}" data-f="${f}">`;
+  const row = (tag, role, i, name, phone, rm) => `<div class="prow"><span class="tag">${tag}</span>${inp(role, i, 'name', name, 'Name')}${inp(role, i, 'phone', phone, 'Contact no.', 'tel')}${rm ? `<button class="x" data-act="pn_del" data-id="${d.id}" data-role="${role}" data-i="${i}">&times;</button>` : ''}</div>`;
+  return row('ASM', 'asm', 0, d.asm, d.asmPhone, false) + (d.spos || []).map((p, i) => row('SPO', 'spo', i, p.name, p.phone, true)).join('') + (d.fm ? row('FM', 'fm', 0, d.fm.name, d.fm.phone, true) : '')
+    + `<div class="row"><button data-act="pn_add" data-id="${d.id}" data-role="spo">+ Add SPO</button>${d.fm ? '' : `<button data-act="pn_add" data-id="${d.id}" data-role="fm">+ Add FM</button>`}</div>
+    <p class="mut">New SPO and FM start with no pay rule, so they add nothing to a voucher until you set their pay in Distributors &gt; Edit.</p>`;
+}
+function viewPanel() {
+  const yms = [...new Set(SSRS.map(r => r.ym).filter(Boolean))].sort().reverse();
+  if (ui.pnMonth === undefined || (ui.pnMonth && !yms.includes(ui.pnMonth))) ui.pnMonth = yms[0] || '';
+  const rows = panelData(ui.pnMonth), f = ui.pnFilter || 'all';
+  const have = rows.filter(x => x.rec), sum = k => have.reduce((a, x) => a + (+x.A[k] || 0), 0);
+  const cnt = { all: rows.length, ready: rows.filter(x => x.st[1] === 'ok').length, warn: rows.filter(x => x.st[1] === 'warn').length, bad: rows.filter(x => x.st[1] === 'bad').length, none: rows.filter(x => !x.rec).length };
+  const card = (k, label, val) => `<button class="card ${f === k ? 'sel' : ''}" data-act="pn_filter" data-k="${k}"><div class="mut">${label}</div><b>${val}</b></button>`;
+  const shown = rows.filter(x => f === 'all' || (f === 'ready' && x.st[1] === 'ok') || (f === 'warn' && x.st[1] === 'warn') || (f === 'bad' && x.st[1] === 'bad') || (f === 'none' && !x.rec));
+  const list = shown.map(x => { const d = x.d, open = ui.pnOpen === d.id;
+    return `<div class="card pn ${open ? 'open' : ''}"><button class="pnh" data-act="pn_open" data-id="${d.id}"><b>${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span>
+      <span class="tag ${x.st[1]}">${esc(x.st[0])}</span><div class="mut">${x.rec ? 'Sale Rs ' + fmt(x.A.sale) + ' · Final claim Rs ' + fmt(x.A.finalClaim, 2) : 'No SSR for this month'} · ${x.vs} voucher${x.vs === 1 ? '' : 's'} issued</div></button>
+      ${open ? `<div class="pnb">${x.rec ? `<p>Stock gaps ${x.A.gaps.length} · Negatives ${x.A.negs.length} · Invalid bonus products ${x.A.invalid.length}</p>` : ''}${peopleRows(d)}</div>` : ''}</div>`; }).join('');
+  return `<h3>Panel</h3><div class="row"><label>Month <select data-chg="pnm">${yms.map(m => `<option value="${m}" ${ui.pnMonth === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}<option value="" ${ui.pnMonth ? '' : 'selected'}>All months</option></select></label></div>
+  <div class="cards">${card('all', 'Distributors', cnt.all)}${card('ready', 'Ready', cnt.ready)}${card('warn', 'Need confirmation', cnt.warn)}${card('bad', 'Need ASM', cnt.bad)}${card('none', 'No SSR', cnt.none)}</div>
+  <div class="cards"><div class="card"><div class="mut">Net sale</div><b>Rs ${fmt(sum('sale'))}</b></div><div class="card"><div class="mut">Final bonus claim</div><b>Rs ${fmt(sum('finalClaim'), 2)}</b></div><div class="card"><div class="mut">Vouchers issued</div><b>${rows.reduce((a, x) => a + x.vs, 0)}</b></div></div>
+  <p class="mut">Tap a card to filter. Tap a distributor to see and add its ASM, SPO and FM names and contacts.</p>${list || '<p class="mut">Nothing in this filter.</p>'}`;
+}
+ACT.pn_filter = el => { ui.pnFilter = ui.pnFilter === el.dataset.k ? 'all' : el.dataset.k; render(); return false; };
+ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
+CHG.pnm = el => { ui.pnMonth = el.value; render(); };
+ACT.pn_add = el => {
+  const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
+  if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
+  saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
+};
+ACT.pn_del = el => {
+  const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
+  const who = el.dataset.role === 'fm' ? (d.fm && d.fm.name) : (d.spos[+el.dataset.i] || {}).name;
+  if (!confirm('Remove ' + (who || 'this person') + '?')) return false;
+  if (el.dataset.role === 'fm') d.fm = null; else d.spos.splice(+el.dataset.i, 1);
+  saveAll(); render(); toast('Removed'); return false;
+};
+CHG.pn = el => {
+  const d = DB.dists.find(x => x.id === el.dataset.id), r = el.dataset.role, i = +el.dataset.i, f = el.dataset.f, val = el.value.trim();
+  if (!d) return toast('Did not save: distributor not found', true);
+  if (f === 'phone' && !phoneOk(val)) { render(); return toast('Not saved: contact number looks wrong (digits, +, - and spaces only)', true); }
+  if (r === 'asm') { if (f === 'name') d.asm = val; else d.asmPhone = val; }
+  else if (r === 'fm') { d.fm = d.fm || { name: '', amount: 0 }; d.fm[f] = val; }
+  else { const p = (d.spos || [])[i]; if (!p) return toast('Did not save: row not found', true); p[f] = val; }
+  saveAll(); render(); toast('Saved ' + (f === 'name' ? 'name' : 'contact') + (val ? ': ' + val : ' (empty)'));
+};
 
 /* ---- distributors ---- */
 function viewDists() {
