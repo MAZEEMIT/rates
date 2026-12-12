@@ -1731,7 +1731,7 @@ CHG.set = el => {
   else s[k] = /^disc/.test(k) ? +el.value : el.value;
   saveAll(); render();
 };
-ACT.s_export = () => { const nm = 'AMSAL_Desk_backup_' + new Date().toISOString().slice(0, 10) + '.json'; try { download(nm, JSON.stringify({ app: 'amsal-desk', v: 1, DB, SSRS }, (k, v) => k === '_t' ? undefined : v)); evLog('backup file download', true, nm); toast('Backup file downloaded: ' + nm); } catch (e) { evLog('backup file download', false, e.message); toast('Backup file failed: ' + e.message, true); } if (ui.tab === 'backup') render(); };
+ACT.s_export = () => { const nm = 'AMSAL_Desk_backup_' + new Date().toISOString().slice(0, 10) + '.json'; try { download(nm, deskJson(deskPayload('file download'))); evLog('backup file download', true, nm); toast('Backup file downloaded: ' + nm); } catch (e) { evLog('backup file download', false, e.message); toast('Backup file failed: ' + e.message, true); } if (ui.tab === 'backup') render(); };
 CHG.restore = el => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (o.app !== 'amsal-desk') throw new Error('Not an AMSAL Desk backup'); if (!confirm('Replace everything in this browser with the backup?')) return; DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); evLog('restore', true, 'from file'); toast('Backup restored from the file'); } catch (e) { evLog('restore', false, e.message); toast('Restore failed: ' + e.message, true); } }; r.onerror = () => { evLog('restore', false, 'could not read the file'); toast('Restore failed: could not read the file', true); }; r.readAsText(f); };
 ACT.s_reset = () => { if (confirm('Delete all your changes and saved SSRs, and go back to the factory data?') && confirm('Really sure?')) { localStorage.removeItem(KEY_DB); localStorage.removeItem(KEY_SSR); location.reload(); } };
 
@@ -1794,7 +1794,7 @@ ACT.dm_pull = async () => {
 
 /* ---- backup and sync page (#9) ---- */
 function viewBackup() {
-  const st = DM.json(DM.KS, {}), log = DM.json(DM.KL, []), c = bkCfg();
+  const st = DM.json(DM.KS, {}), log = DM.json(DM.KL, []);
   const okc = '<b style="color:#1a7f37">Success</b>', badc = '<b style="color:#c62828">FAILED</b>';
   const row = (label, a, never) => { const e = st[a]; return `<tr><td>${label}</td><td>${e ? (e.ok ? okc : badc) : '<span class="mut">never</span>'}</td><td>${e ? esc(dmWhen(e.at)) : ''}</td><td class="mut">${e ? (e.ok ? esc(e.msg.slice(0, 60)) : esc(e.msg)) : esc(never || '')}</td></tr>`; };
   const okAt = ['backup in browser', 'backup upload', 'backup file download'].map(a => st[a]).filter(e => e && e.ok).map(e => e.at).sort().pop();
@@ -1802,9 +1802,9 @@ function viewBackup() {
   const banner = okAt && days <= 7 ? `<div class="okbox">Last successful backup: ${esc(dmWhen(okAt))}.</div>` : `<div class="alert"><b>${okAt ? 'No successful backup for ' + Math.floor(days) + ' days.' : 'No backup recorded yet.'}</b> Tap Back up now.</div>`;
   return `<h3>Backup and sync</h3>${banner}
   <div class="row"><button class="pri" data-act="bk_now">Back up now</button><button class="pri" data-act="s_export">Download backup file</button>
-    <label class="btn">Restore from file<input type="file" accept=".json" hidden data-chg="restore"></label><button data-act="bk_restore">Restore latest from repo</button></div>
+    <label class="btn">Restore from file<input type="file" accept=".json" hidden data-chg="restore"></label><button data-act="bk_restore">Restore latest from DATAMAN</button></div>
   <table class="t"><thead><tr><th>What</th><th>Status</th><th>When</th><th>Detail</th></tr></thead><tbody>
-  ${row('Backup in this browser', 'backup in browser')}${row('Online backup (repo)', 'backup upload', c.repo && c.token ? '' : 'not set up: see Settings, Database and backup')}
+  ${row('Backup in this browser', 'backup in browser')}${row('Backup in DATAMAN', 'backup upload', DM.get(DM.KT) ? '' : 'paste your token below to turn this on')}
   ${row('Backup file download', 'backup file download')}${row('Restore', 'restore')}${row('DATAMAN connection test', 'test')}${row('DATAMAN pull', 'pull')}</tbody></table>
   ${viewSync()}
   ${log.length ? `<h4>History (last ${Math.min(log.length, 15)})</h4><table class="t"><tbody>${log.slice(0, 15).map(l => `<tr><td>${l.ok ? okc : badc}</td><td>${esc(l.action)}</td><td>${esc(dmWhen(l.at))}</td><td class="mut">${esc(l.ok ? '' : l.msg)}</td></tr>`).join('')}</tbody></table>` : ''}`;
@@ -1871,7 +1871,6 @@ function dbCheckFor(v) { // returns the problems that block a new voucher until 
 CHG.vack = el => { ui.vd.dbAck = el.checked; render(); };
 
 /* ---- backups: browser copies always, private GitHub repo when set up ---- */
-const bkCfg = () => { try { return JSON.parse(localStorage.getItem(KEY_BK)) || {}; } catch (e) { return {}; } };
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('amsal_desk_bk', 1); r.onupgradeneeded = () => r.result.createObjectStore('snap', { keyPath: 'at' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function localSnap(payload) {
   const d = await idb(), tx = d.transaction('snap', 'readwrite'), st = tx.objectStore('snap'); st.put({ at: payload.at, json: JSON.stringify(payload) });
@@ -1879,49 +1878,64 @@ async function localSnap(payload) {
   await new Promise(r => { tx.oncomplete = r; });
 }
 function b64(str) { const u = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+const DEVICE = (() => { let d = ''; try { d = localStorage.getItem('amsal_desk_device_v1'); if (!d) { d = 'dev-' + Math.random().toString(36).slice(2, 8); localStorage.setItem('amsal_desk_device_v1', d); } } catch (e) { d = 'dev-x'; } return d; })();
+try { localStorage.removeItem(KEY_BK); } catch (e) { } // the old separate backup repo and its token are retired: one backup, in DATAMAN
+/* ONE backup holds everything Desk keeps (prices, schemes, distributors, aliases, vouchers, settings, SSRs) plus a computed summary per SSR.
+   It never holds a token or password. */
+function deskPayload(why) {
+  const summary = SSRS.map(rec => { try { const A = analyzeRec(rec), st = statusOf(rec, A), d = DB.dists.find(x => x.id === rec.distId) || {};
+    return { id: rec.id, dist: d.name || '', ym: rec.ym, finalClaim: A.finalClaim, sale: A.sale, gaps: A.gaps.length, negs: A.negs.length, nameIssues: (A.nameIssues || []).length, statusText: st[0], statusKind: st[1] }; }
+    catch (e) { return { id: rec.id, error: String(e && e.message || e) }; } });
+  return { app: 'amsal-desk', v: 2, at: new Date().toISOString(), device: DEVICE, why, dbStamp: DB.dbStamp || '', DB, SSRS, summary };
+}
+const deskJson = payload => JSON.stringify(payload, (k, v) => k === '_t' ? undefined : v);
+DM.errText = st => st === 401 ? 'Token rejected (wrong, expired or removed)' : st === 403 ? 'Not allowed (token has no Contents permission, or too many requests)' : st === 404 ? 'Repo or file not found (is the token given access to DATAMAN?)' : 'GitHub error ' + st;
+DM.put = async (path, text, message) => { // write one file; GitHub refuses the write if the file changed since we read it, so we never overwrite blindly
+  const url = 'https://api.github.com/repos/' + DM.repo + '/contents/' + path, hdr = { Authorization: 'Bearer ' + DM.get(DM.KT), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  for (let i = 0; i < 2; i++) {
+    let sha;
+    try { const g = await fetch(url + '?ref=' + DM.branch, { headers: hdr, cache: 'no-store' }); if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(DM.errText(g.status)); }
+    catch (e) { throw (e instanceof TypeError ? new Error('No internet, or the connection was blocked') : e); }
+    let r; try { r = await fetch(url, { method: 'PUT', headers: hdr, body: JSON.stringify({ message, content: b64(text), branch: DM.branch, sha }) }); } catch (e) { throw new Error('No internet, or the connection was blocked'); }
+    if (r.ok) return; if ((r.status === 409 || r.status === 422) && i === 0) continue; throw new Error(DM.errText(r.status));
+  }
+};
 async function backupNow(why, quiet) {
-  const rp = (k, v) => k === '_t' ? undefined : v;
-  const payload = { app: 'amsal-desk', v: 1, at: new Date().toISOString(), why, dbStamp: DB.dbStamp || '', DB, SSRS };
-  const json = JSON.stringify(payload, rp), cfg = bkCfg(); let msg = '';
-  try { await localSnap(JSON.parse(json)); msg = 'Saved in this browser (last 10 kept).'; evLog('backup in browser', true, msg, quiet); } catch (e) { msg = 'Browser copy failed (' + e.message + ').'; evLog('backup in browser', false, msg); }
-  let bad = false;
-  if (cfg.repo && cfg.token) {
-    try {
-      const name = 'backups/AMSAL_Desk_' + payload.at.slice(0, 19).replace(/[:T]/g, '-') + '.json';
-      const r = await fetch('https://api.github.com/repos/' + cfg.repo + '/contents/' + name, { method: 'PUT', headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: 'AMSAL Desk backup (' + why + ')', content: b64(json) }) });
-      if (!r.ok) throw new Error('GitHub said ' + r.status + (r.status === 404 ? ' (repo not found or token has no access)' : r.status === 401 ? ' (token not accepted)' : ''));
-      msg += ' Uploaded to ' + cfg.repo + '/' + name + '.'; evLog('backup upload', true, cfg.repo + '/' + name, quiet);
-    } catch (e) { bad = true; msg += ' Upload failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; evLog('backup upload', false, e.message); }
-  } else msg += ' Online backup is not set up (Settings > Database and backup).';
+  const payload = deskPayload(why), json = deskJson(payload); let msg = '', bad = false;
+  try { await localSnap(JSON.parse(json)); msg = 'Saved in this browser (last 10 kept).'; evLog('backup in browser', true, msg, quiet); } catch (e) { bad = true; msg = 'Browser copy failed (' + e.message + ').'; evLog('backup in browser', false, msg); }
+  const last = DM.json(DM.KS, {})['backup upload'], tooSoon = quiet && last && last.ok && Date.now() - new Date(last.at) < 30 * 60 * 1000; // automatic uploads at most every 30 minutes
+  if (!DM.get(DM.KT)) { if (!quiet) { bad = true; msg += ' NOT sent to DATAMAN: paste your token on the Backup & sync tab first.'; evLog('backup upload', false, 'no token saved on this device'); } }
+  else if (!tooSoon) {
+    const path = 'backups/desk-' + DEVICE + '.json';
+    try { await DM.put(path, json, 'AMSAL Desk backup (' + why + ')'); msg += ' Uploaded to DATAMAN.'; evLog('backup upload', true, path, quiet); }
+    catch (e) { bad = true; msg += ' Upload to DATAMAN failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; evLog('backup upload', false, e.message); }
+  }
   bkState = { at: payload.at, msg }; if (!quiet || bad) toast(msg, bad); if (ui.tab === 'settings' || ui.tab === 'backup') render();
 }
 let bkTimer = null;
 const autoBackup = why => { clearTimeout(bkTimer); bkTimer = setTimeout(() => backupNow(why, true).catch(() => {}), 15000); }; // one backup 15 s after the last change
 ACT.bk_now = () => backupNow('manual');
 ACT.bk_restore = async () => {
-  const cfg = bkCfg(); if (!cfg.repo || !cfg.token) return toast('Set the backup repo and token in Settings first.', true);
-  const h = { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github+json' };
-  const l = await fetch('https://api.github.com/repos/' + cfg.repo + '/contents/backups', { headers: h }); if (!l.ok) return toast('Could not list backups (' + l.status + ').', true);
-  const names = (await l.json()).map(x => x.name).filter(n => /\.json$/.test(n)).sort(); if (!names.length) return toast('No backups in the repo yet.', true);
-  const last = names[names.length - 1]; if (!confirm('Replace everything in this browser with the backup ' + last + '?')) return;
-  const f = await fetch('https://api.github.com/repos/' + cfg.repo + '/contents/backups/' + last, { headers: Object.assign({}, h, { Accept: 'application/vnd.github.raw+json' }) });
-  const o = await f.json(); if (o.app !== 'amsal-desk') return toast('Not an AMSAL Desk backup', true);
-  DB = o.DB; SSRS = o.SSRS || []; ui.sel = null; saveAll(); render(); evLog('restore', true, last); toast('Restored ' + last);
+  if (!DM.get(DM.KT)) { toast('Paste your DATAMAN token first (Backup & sync tab).', true); return false; }
+  try {
+    const list = await DM.api('/contents/backups?ref=' + DM.branch), names = list.filter(x => /^desk-.*\.json$/.test(x.name)).map(x => x.name);
+    if (!names.length) { toast('No backup in DATAMAN yet.', true); return false; }
+    let best = null;
+    for (const nm of names) { const o = JSON.parse(await DM.api('/contents/backups/' + nm + '?ref=' + DM.branch, true)); if (o.app === 'amsal-desk' && (!best || o.at > best.at)) best = o; }
+    if (!best) { toast('No usable backup in DATAMAN.', true); return false; }
+    if (!confirm('Replace everything in this browser with the backup from ' + dmWhen(best.at) + ' (device ' + best.device + ')?')) return false;
+    DB = best.DB; SSRS = best.SSRS || []; ui.sel = null; saveAll(); render(); evLog('restore', true, 'from DATAMAN, device ' + best.device); toast('Restored the backup from DATAMAN (' + dmWhen(best.at) + ')');
+  } catch (e) { evLog('restore', false, e.message); toast('Restore failed: ' + (/not found/.test(e.message) ? 'no backup in DATAMAN yet, or the token cannot see the repo' : e.message), true); }
 };
-CHG.bk = el => { const c = bkCfg(); c[el.dataset.k] = el.value.trim(); localStorage.setItem(KEY_BK, JSON.stringify(c)); render(); };
 function viewDatabase() {
-  const AD = dbSource(), c = bkCfg(), months = AD ? Object.keys(AD.months).sort() : [];
+  const AD = dbSource(), months = AD ? Object.keys(AD.months).sort() : [];
   const diffs = AD ? months.flatMap(k => C.dbDiff(DB.price, DB.bonus, AD, k)) : [];
   return `<h3>Database and backup</h3>
   <p class="mut">Desk works on its own. The database folder (<code>database/data.js</code> in the repo) is the second check: prices, bonus schemes and distributors.</p>
   <div class="row"><button class="pri" data-act="db_update">Download update</button><span class="mut">Database in use: ${esc(dbSourceName())}${AD && AD.updated ? ' · dated ' + esc(AD.updated) : ''} · months: ${esc(months.join(', ') || '-')}</span></div>
   ${AD ? (diffs.length ? `<div class="alert"><b>${diffs.length} difference${diffs.length > 1 ? 's' : ''} between Desk and the database</b><ul class="facts">${diffs.slice(0, 30).map(x => '<li>' + esc(x.t) + '</li>').join('')}</ul>${diffs.length > 30 ? '<p class="mut">First 30 shown.</p>' : ''}</div>` : '<div class="okbox">Desk matches the database for all months.</div>') : '<div class="alert">No database copy yet. Click Download update.</div>'}
   <h4>Backup</h4>
-  <div class="grid2"><label>Private backup repo (owner/name)<input value="${esc(c.repo || '')}" placeholder="MAZEEMIT/amsal-backup" data-chg="bk" data-k="repo"></label>
-  <label>GitHub token (only this repo, Contents read and write)<input type="password" value="${esc(c.token || '')}" data-chg="bk" data-k="token"></label></div>
-  <p class="mut">The token stays in this browser only. Use a fine-grained token limited to the one backup repo. Never use the token on a shared computer.</p>
-  <div class="row"><button class="pri" data-act="bk_now">Back up data now</button><button data-act="bk_restore">Restore latest from repo</button></div>
-  <p class="mut">${esc(bkState.msg)}</p>`;
+  <p class="mut">Backup is on the <b>Backup &amp; sync</b> tab: one backup of everything Desk holds, kept in your private DATAMAN repo.</p>`;
 }
 
 (function start() {
