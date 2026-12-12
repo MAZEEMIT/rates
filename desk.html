@@ -1890,6 +1890,42 @@ CHG.pn = el => {
   saveAll(); render(); toast('Saved ' + (f === 'name' ? 'name' : 'contact') + (val ? ': ' + val : ' (empty)'));
 };
 
+/* ---- stock transfer suggestions: move slow stock to the distributor where the product sells fast ---- */
+function xferCalc() {
+  const all = hfRows(), months = [...new Set(all.map(r => r.ym))].sort().reverse(), win = +ui.xwin || 1, cfg = Object.assign({ slow: 90, fast: 30, target: 45 }, ui.xcfg || {});
+  const upto = months.filter(m => m <= (ui.xm || months[0])).slice(0, win), latest = upto[0];
+  const dn = [...new Set(all.map(r => r.name))].sort(), sel = (ui.xd && ui.xd.length ? ui.xd : dn).filter(n => dn.includes(n)), cells = {}, skipped = [];
+  sel.forEach(n => { const rs = all.filter(r => r.name === n && upto.includes(r.ym)); if (!rs.some(r => r.ym === latest)) { skipped.push(n); return; }
+    const per = {}, ms = new Set(rs.map(r => r.ym)).size;
+    rs.forEach(r => (r.A.rows || []).forEach(x => { const pn = (x.prod && x.prod.name) || x.name || '?'; const c = (per[pn] = per[pn] || { sold: 0, closing: 0, tp: x.tp || 0, group: (x.prod && x.prod.g) || '' }); c.sold += +x.net0 || 0; if (r.ym === latest) c.closing += +x.closing || 0; if (x.tp) c.tp = x.tp; }));
+    Object.keys(per).forEach(pn => { const c = per[pn], m = c.sold / ms, cover = m > 0 ? c.closing / m * 30 : (c.closing > 0 ? Infinity : null); (cells[pn] = cells[pn] || {})[n] = { sold: m, closing: c.closing, cover, tp: c.tp, group: c.group }; }); });
+  const moves = [];
+  Object.keys(cells).sort().forEach(pn => {
+    const row = cells[pn], names = Object.keys(row);
+    const don = names.map(n => ({ n, c: row[n] })).filter(x => x.c.closing > 0 && x.c.cover != null && x.c.cover >= cfg.slow).map(x => ({ n: x.n, c: x.c, sur: Math.floor(x.c.closing - x.c.sold * cfg.target / 30) })).filter(x => x.sur >= 1).sort((a, b) => b.sur - a.sur);
+    const rec = names.map(n => ({ n, c: row[n] })).filter(x => x.c.sold > 0 && x.c.cover < cfg.fast).map(x => ({ n: x.n, c: x.c, need: Math.ceil(x.c.sold * cfg.target / 30 - x.c.closing) })).filter(x => x.need >= 1).sort((a, b) => b.need - a.need);
+    don.forEach(d => { rec.forEach(r => { if (d.sur <= 0 || r.need <= 0) return; const q = Math.min(d.sur, r.need); d.sur -= q; r.need -= q; moves.push({ product: pn, from: d.n, to: r.n, qty: q, fromCover: d.c.cover, toCover: r.c.cover, fromClosing: d.c.closing, toSold: r.c.sold, val: q * (d.c.tp || 0), group: d.c.group }); }); });
+  });
+  return { moves, months, latest, win, dn, sel, cfg, skipped, cells };
+}
+const coverTxt = v => v === Infinity ? 'no sale' : v == null ? '-' : Math.round(v) + ' d';
+function xferView() {
+  const X = xferCalc(), tot = X.moves.reduce((a, m) => a + m.qty, 0), val = X.moves.reduce((a, m) => a + m.val, 0), inp = (k, l) => `<label>${l} <input type="number" min="1" style="width:70px" value="${X.cfg[k]}" data-chg="xcfg" data-k="${k}"></label>`;
+  return `<div class="row"><label>Month <select data-chg="cmp_sel" data-k="xm">${X.months.map(m => `<option value="${m}" ${X.latest === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></label>
+    <label>Sales based on <select data-chg="cmp_sel" data-k="xwin"><option value="1" ${X.win === 1 ? 'selected' : ''}>this month</option><option value="3" ${X.win === 3 ? 'selected' : ''}>last 3 months average</option></select></label></div>
+  <div class="slc"><b>Distributors in this report</b><div class="chips">${X.dn.map(n => `<button class="chip ${X.sel.includes(n) ? 'sel' : ''}" data-act="x_d" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
+  <div class="row">${inp('slow', 'Slow if stock lasts at least (days)')}${inp('fast', 'Fast if stock lasts under (days)')}${inp('target', 'Aim to leave (days)')}</div>
+  ${X.skipped.length ? `<div class="alert">No ${esc(ymLabel(X.latest))} SSR for: ${esc(X.skipped.join(', '))}. They are left out.</div>` : ''}
+  <div class="cards"><div class="card"><div class="mut">Suggested moves</div><b>${X.moves.length}</b></div><div class="card"><div class="mut">Units to move</div><b>${fmt(tot)}</b></div><div class="card"><div class="mut">Value at TP</div><b>Rs ${fmtK(val)}</b></div></div>
+  ${X.moves.length ? `<div class="row"><button class="pri" data-act="x_print">Print transfer report</button></div><div style="overflow-x:auto"><table class="t"><thead><tr><th>Product</th><th>From (slow)</th><th>To (fast)</th><th class="n">Qty</th><th class="n">Sender stock lasts</th><th class="n">Receiver stock lasts</th></tr></thead><tbody>${X.moves.map(m => `<tr><td>${esc(m.product)}</td><td>${esc(m.from)}</td><td>${esc(m.to)}</td><td class="n"><b>${fmt(m.qty)}</b></td><td class="n">${coverTxt(m.fromCover)}</td><td class="n">${coverTxt(m.toCover)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">No transfer suggested with these settings. Try a lower "Slow" number or a higher "Fast" number.</p>'}
+  <p class="mut">How it works: a distributor is <b>slow</b> on a product when its closing stock would last ${X.cfg.slow} days or more at its own sale rate, or it sold none. It keeps ${X.cfg.target} days of stock and the rest can move. A distributor is <b>fast</b> when its stock lasts under ${X.cfg.fast} days, and it is topped up to ${X.cfg.target} days. Based on SSR quantities only. Check expiry dates before moving stock.</p>`;
+}
+ACT.x_d = el => { const dn = [...new Set(hfRows().map(r => r.name))], cur = ui.xd && ui.xd.length ? ui.xd : dn, v = el.dataset.v; ui.xd = cur.includes(v) ? cur.filter(x => x !== v) : cur.concat(v); if (!ui.xd.length) ui.xd = dn; render(); return false; };
+CHG.xcfg = el => { const v = Math.max(1, parseInt(el.value, 10) || 1); ui.xcfg = Object.assign({}, ui.xcfg || {}, { [el.dataset.k]: v }); render(); };
+ACT.x_print = () => { const X = xferCalc(); const html = `<div class="r-head"><img src="${LOGOS.beon}"><div style="text-align:right"><div class="r-h2">Stock Transfer Report</div><div class="r-small">Month: ${esc(ymLabel(X.latest))} · sales based on ${X.win === 1 ? 'this month' : 'last 3 months average'}</div></div></div>
+  <div class="r-small">Slow: stock lasts ${X.cfg.slow}+ days or no sale. Fast: stock lasts under ${X.cfg.fast} days. Target after transfer: ${X.cfg.target} days. Distributors: ${esc(X.sel.join(', '))}</div>
+  <table class="r-t"><thead><tr><th>Product</th><th>From</th><th>To</th><th class="n">Qty</th><th class="n">Sender lasts</th><th class="n">Receiver lasts</th></tr></thead><tbody>${X.moves.map(m => `<tr><td>${esc(m.product)}</td><td>${esc(m.from)}</td><td>${esc(m.to)}</td><td class="n">${fmt(m.qty)}</td><td class="n">${coverTxt(m.fromCover)}</td><td class="n">${coverTxt(m.toCover)}</td></tr>`).join('')}</tbody></table>
+  <p class="r-small">Suggestions from SSR quantities only. Check expiry dates and approval before moving stock.</p>`; printDoc('Stock transfer ' + X.latest, [html]); };
 /* ---- compare tab (#3): distributors side by side for a month, or one distributor across months ---- */
 function cmpAgg(rs) {
   const o = { sale: 0, claim: 0, purchase: 0, sold: 0, bonus: 0, closing: 0, closingVal: 0, ret: 0, gaps: 0, negs: 0, invalid: 0 };
@@ -1911,7 +1947,8 @@ function viewCompare() {
   const head = `<tr><th class="stk">Measure</th>${cols.map(c => `<th class="n">${esc(c.label)}</th>`).join('')}</tr>`;
   const body = CMP_M.map(([k, l, f, dir]) => { const bw = dir ? best(k, dir) : {}; return `<tr class="${ui.cmet === k ? 'sel' : ''}"><td class="stk"><button class="x" data-act="cmp_met" data-k="${k}" style="color:#1d2b2a;text-align:left">${l}</button></td>${cols.map(c => { const v = c.ag[k]; const cls = bw.b != null && v === bw.b && bw.b !== bw.w ? 'cbest' : bw.w != null && v === bw.w && bw.b !== bw.w ? 'cworst' : ''; return `<td class="n ${cls}">${f(v)}</td>`; }).join('')}</tr>`; }).join('');
   const mdef = CMP_M.find(m => m[0] === ui.cmet), items = cols.map(c => ({ label: c.label, key: c.label, v: Math.max(0, +c.ag[ui.cmet] || 0) })).sort((a, b) => mode === 'dist' ? b.v - a.v : 0);
-  return `<h3>Compare</h3><div class="row"><button class="${mode === 'dist' ? 'on' : ''}" data-act="cmp_mode" data-m="dist">Distributors, one month</button><button class="${mode === 'month' ? 'on' : ''}" data-act="cmp_mode" data-m="month">One distributor, all months</button></div>
+  if (mode === 'xfer') return `<h3>Compare</h3><div class="row"><button data-act="cmp_mode" data-m="dist">Distributors, one month</button><button data-act="cmp_mode" data-m="month">One distributor, all months</button><button class="on" data-act="cmp_mode" data-m="xfer">Stock transfer</button></div>${xferView()}`;
+  return `<h3>Compare</h3><div class="row"><button class="${mode === 'dist' ? 'on' : ''}" data-act="cmp_mode" data-m="dist">Distributors, one month</button><button class="${mode === 'month' ? 'on' : ''}" data-act="cmp_mode" data-m="month">One distributor, all months</button><button class="${mode === 'xfer' ? 'on' : ''}" data-act="cmp_mode" data-m="xfer">Stock transfer</button></div>
   <div class="row">${mode === 'dist' ? `<label>Month <select data-chg="cmp_sel" data-k="cm">${months.map(m => `<option value="${m}" ${ui.cm === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></label>` : `<label>Distributor <select data-chg="cmp_sel" data-k="cd">${dnames.map(n => `<option ${ui.cd === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`}</div>
   ${cols.length ? `<p class="mut"><span class="cbest">green</span> = best, <span class="cworst">red</span> = weakest. Tap a measure to chart it.</p><div style="overflow-x:auto"><table class="t cmp"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <div class="card chart"><h4>${esc(mdef[1])}</h4>${svgHBars(items, 'cmp', {}, '')}</div>` : '<p class="mut">No SSR for this choice.</p>'}`;
