@@ -8,7 +8,7 @@ nav button.on{background:#14524e;color:#fff}nav button i{font-style:normal;font-
 main{max-width:1320px;margin:0 auto;padding:18px 22px 60px}
 .mut{color:#6a7d7a;font-size:12.5px}h3{margin:14px 0 6px;color:#14524e}h4{margin:12px 0 4px}
 button,.btn{font:inherit;border:1px solid #b9c8c5;background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;color:#1d2b2a;display:inline-block}
-@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}.hbar{margin:6px 0}.slcs{display:flex;flex-direction:column;gap:6px;margin:6px 0}.slc .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}button.chip{padding:3px 9px;border-radius:14px;font-size:13px;background:#e8eefb}button.chip.sel{background:#14524e;color:#fff;border-color:#14524e}.cards.ch{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}.card.chart h4{margin:0 0 4px}.pie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pie .leg{font-size:13px}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
+@media (hover:hover){button:hover,.btn:hover{background:#eef4f3}button.pri:hover{background:#0e3f3c}}button:focus{outline:none}button:focus-visible{outline:2px solid #14524e}button.pri{background:#14524e;color:#fff;border-color:#14524e}button.card{text-align:left;cursor:pointer}button.card.sel{border-color:#14524e;background:#e5f4ec;color:#1d2b2a}@media (max-width:600px){.cards{grid-template-columns:repeat(2,1fr)!important}}.cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.cards .card{flex:1 1 130px;min-width:120px}.card.pn{display:block;width:100%;padding:8px}.pnh{display:block;width:100%;text-align:left;border:0;background:none;padding:2px}.pnb{margin-top:8px;border-top:1px solid #dbe6e4;padding-top:8px}.pnb .prow input{flex:1;min-width:0}.tag.mut{background:#eee;color:#555}.hbar{margin:6px 0}.slcs{display:flex;flex-direction:column;gap:6px;margin:6px 0}.slc .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}button.chip{padding:3px 9px;border-radius:14px;font-size:13px;background:#e8eefb}button.chip.sel{background:#14524e;color:#fff;border-color:#14524e}.cards.ch{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}.card.chart h4{margin:0 0 4px}.pie{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pie .leg{font-size:13px}.card.chart table button.x{border:0;background:none;padding:2px 0;white-space:nowrap;text-align:left}.card.chart td button.x{white-space:normal}button.tick::after{content:' \2713';font-weight:700}button.tickbad::after{content:' \2715';font-weight:700;color:#b02a2a}
 button.x{color:#b02a2a;padding:2px 8px}button.on{background:#14524e;color:#fff}
 input,select,textarea{font:inherit;border:1px solid #b9c8c5;border-radius:5px;padding:4px 7px;background:#fff;max-width:100%}
 input.sm{width:84px}input.xs{width:44px}input.wide{width:100%;min-width:260px}
@@ -1753,30 +1753,53 @@ function svgPie(items, k, F) { // items: [{label,v,key}]
   });
   return `<div class="pie"><svg viewBox="0 0 140 140" width="140" height="140">${sl.map(x => x.path).join('')}</svg><div class="leg">${sl.map(x => `<div ${hfAttr(k, x.it.key)} style="cursor:pointer"><span style="color:${x.col}">&#9632;</span> ${esc(x.it.label)} <b>${(x.it.v / tot * 100).toFixed(0)}%</b></div>`).join('')}</div></div>`;
 }
-function svgHBars(items, k, F) { // items: [{label,v,key}] sorted desc
+function svgHBars(items, k, F, unit) {
+  unit = unit === undefined ? 'Rs ' : unit; // items: [{label,v,key}] sorted desc
   if (!items.length) return '<p class="mut">No data.</p>';
   const mx = Math.max(1, ...items.map(x => x.v)), rh = 24, W = 360, lw = 110;
   return `<svg viewBox="0 0 ${W} ${items.length * rh + 4}" width="100%" role="img">${items.map((it, i) => { const w = (W - lw - 50) * it.v / mx, sel = (F[k] || []).includes(it.key);
-    return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: Rs ${fmt(it.v)}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}</text></g>`; }).join('')}</svg>`;
+    return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: ${unit}${fmt(it.v)}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}</text></g>`; }).join('')}</svg>`;
+}
+function svgGrouped(items, names, cols) { // items: [{label,key,vals:[..]}]
+  if (!items.length) return '<p class="mut">No data.</p>';
+  const W = 360, H = 180, L = 4, B = 26, T = 14, n = items.length, g = names.length, gw = (W - L * 2) / n, bw = Math.min(16, gw * 0.8 / g), mx = Math.max(1, ...items.flatMap(x => x.vals));
+  const y = v => T + (H - T - B) * (1 - v / mx);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><line x1="${L}" x2="${W - L}" y1="${H - B}" y2="${H - B}" stroke="#ccc"/>${items.map((it, i) => { const x0 = L + gw * i + gw / 2 - bw * g / 2;
+    return `<g ${hfAttr('ym', it.key)} style="cursor:pointer"><title>${esc(it.label)}: ${names.map((nm, j) => nm + ' ' + fmt(it.vals[j])).join(', ')}</title>${it.vals.map((v, j) => `<rect x="${x0 + bw * j}" y="${y(v)}" width="${bw - 1}" height="${H - B - y(v)}" fill="${cols[j]}" rx="1"/><text x="${x0 + bw * j + bw / 2}" y="${y(v) - 2}" font-size="7" text-anchor="middle" fill="#333">${fmtK(v)}</text>`).join('')}<text x="${L + gw * i + gw / 2}" y="${H - 10}" font-size="9" text-anchor="middle" fill="#555">${esc(it.label)}</text></g>`; }).join('')}</svg>
+  <div class="mut">${names.map((nm, j) => `<span style="color:${cols[j]}">&#9632;</span> ${nm}`).join(' &nbsp; ')}</div>`;
 }
 function viewDash() {
-  const all = hfRows(), F = ui.hf = ui.hf || {}, rows = all.filter(r => hfPass(r, F));
-  const sum = (a, f) => a.reduce((t, r) => t + (+f(r) || 0), 0), sale = sum(rows, r => r.A.sale), claim = sum(rows, r => r.A.finalClaim);
-  const names = new Set(rows.map(r => r.name.toLowerCase())), vs = DB.vouchers.filter(v => v.spec && names.has(String(v.spec.distributor || '').toLowerCase())).length;
-  const by = (key, f) => { const m = {}; rows.forEach(r => { const k = r[key]; (m[k] = m[k] || { label: key === 'ym' ? ymLabel(k) : k, key: k, v: 0, line: 0 }); m[k].v += +f(r) || 0; m[k].line += +r.A.finalClaim || 0; }); return Object.values(m); };
+  const all = hfRows(), F = ui.hf = ui.hf || {}, rows = all.filter(r => hfPass(r, F)), PF = F.prod || [];
+  const sum = (a, f) => a.reduce((t, r) => t + (+f(r) || 0), 0);
+  // product lines from the parsed SSR rows of the filtered SSRs
+  const lines = []; rows.forEach(r => (r.A.rows || []).forEach(x => { const name = (x.prod && x.prod.name) || x.name || '?'; if (PF.length && !PF.includes(name)) return;
+    lines.push({ ym: r.ym, dist: r.name, name, tp: x.tp || 0, opening: +x.opening || 0, purchase: +x.purchase || 0, pret: +x.pret || 0, sret: +x.sret || 0, sold: +x.net0 || 0, soldVal: +x.netVal || 0, bonus: +x.bonus || 0, closing: +x.closing || 0, closingVal: +x.closingVal || (+x.closing || 0) * (x.tp || 0), openingVal: (+x.opening || 0) * (x.tp || 0), purchaseVal: (+x.purchase || 0) * (x.tp || 0) }); }));
+  const T = f => sum(lines, f), months = new Set(rows.map(r => r.ym)).size || 1;
+  const sold = T(l => l.sold), closing = T(l => l.closing), days = sold > 0 ? Math.round(closing / (sold / months) * 30) : null;
+  const grp = (key, label) => { const m = {}; lines.forEach(l => { const k = l[key]; (m[k] = m[k] || { key: k, label: label ? label(k) : k, sold: 0, purchase: 0, closing: 0, closingVal: 0, bonus: 0, ret: 0, soldVal: 0 }); const o = m[k]; o.sold += l.sold; o.purchase += l.purchase; o.closing += l.closing; o.closingVal += l.closingVal; o.bonus += l.bonus; o.ret += l.pret + l.sret; o.soldVal += l.soldVal; }); return Object.values(m); };
+  const prods = grp('name'), byM = grp('ym', ymLabel).sort((a, b) => a.key.localeCompare(b.key)), byD = grp('dist');
+  const it = (arr, f) => arr.map(o => ({ label: o.label, key: o.key, v: f(o) }));
+  const top = it(prods.filter(o => o.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, 10), o => o.sold);
+  const low = it(prods.filter(o => (o.purchase > 0 || o.closing > 0)).sort((a, b) => a.sold - b.sold).slice(0, 10), o => o.sold);
+  const bon = it(prods.filter(o => o.bonus > 0).sort((a, b) => b.bonus - a.bonus).slice(0, 8), o => o.bonus);
+  const stk = it(prods.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing);
+  const ret = it(prods.filter(o => o.ret > 0).sort((a, b) => b.ret - a.ret).slice(0, 6), o => o.ret);
+  const dstk = it(byD.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing);
   const slicer = ([k, label]) => { const opts = [...new Set(all.map(r => r[k]))].sort((a, b) => k === 'ym' ? b.localeCompare(a) : a.localeCompare(b)); if (opts.length < 2 && !(F[k] || []).length) return '';
     return `<div class="slc"><b>${label}</b>${(F[k] || []).length ? ` <button class="x" data-act="hf_c" data-k="${k}">clear</button>` : ''}<div class="chips">${opts.map(o => `<button class="chip ${(F[k] || []).includes(o) ? 'sel' : ''}" ${hfAttr(k, o)}>${esc(k === 'ym' ? ymLabel(o) : o)}</button>`).join('')}</div></div>`; };
-  const tile = (l, v) => `<div class="card"><div class="mut">${l}</div><b>${v}</b></div>`;
-  const months = by('ym', r => r.A.sale).sort((a, b) => a.key.localeCompare(b.key));
-  const dists = by('name', r => r.A.sale).sort((a, b) => b.v - a.v);
-  const grp = by('grp', r => r.A.sale).sort((a, b) => b.v - a.v), st = by('st', r => 1).sort((a, b) => b.v - a.v), asm = by('asm', r => r.A.sale).sort((a, b) => b.v - a.v);
+  const tile = (l, v, sub) => `<div class="card"><div class="mut">${l}</div><b>${v}</b>${sub ? `<div class="mut">${sub}</div>` : ''}</div>`;
   const box = (t, inner) => `<div class="card chart"><h4>${t}</h4>${inner}</div>`;
-  const active = HF_KEYS.some(k => (F[k[0]] || []).length);
-  return `<div class="hbar"><b>Dashboard</b> <span class="mut">Data as of ${esc(new Date().toLocaleString())}</span>${active ? ' <button data-act="hf_c" data-k="*">Clear all filters</button>' : ''}</div>
-  <div class="slcs">${HF_KEYS.map(slicer).join('')}</div>
-  <div class="cards">${tile('Distributors', names.size)}${tile('SSRs', rows.length)}${tile('Net sale', 'Rs ' + fmtK(sale))}${tile('Final bonus claim', 'Rs ' + fmtK(claim))}${tile('Claim % of sale', sale ? (claim / sale * 100).toFixed(1) + '%' : '-')}${tile('Stock gaps', sum(rows, r => r.A.gaps.length))}${tile('Negative stock', sum(rows, r => r.A.negs.length))}${tile('Vouchers issued', vs)}</div>
-  <div class="cards ch">${box('Sale and claim by month', svgBarsLine(months, F))}${box('Sale share by distributor', svgPie(dists, 'name', F))}${box('Top distributors by sale', svgHBars(dists.slice(0, 8), 'name', F))}${box('SSR status', svgPie(st, 'st', F))}${box('Sale by group', svgPie(grp, 'grp', F))}${box('Sale by ASM', svgHBars(asm.slice(0, 8), 'asm', F))}</div>
-  <p class="mut">Tap any bar, slice or chip to filter everything. Tap again to undo.</p>`;
+  const sortK = ui.dsort || 'sold', tab = prods.slice().sort((a, b) => sortK === 'name' ? a.label.localeCompare(b.label) : b[sortK] - a[sortK]).slice(0, 30);
+  const th = (k, l) => `<th class="n"><button class="x" data-act="hf_s" data-k="${k}" style="color:${sortK === k ? '#14524e' : '#555'}">${l}${sortK === k ? ' ▼' : ''}</button></th>`;
+  const active = HF_KEYS.some(k => (F[k[0]] || []).length) || PF.length;
+  return `<div class="hbar"><b>Stock and sales dashboard</b> <span class="mut">from the SSRs added</span>${active ? ' <button data-act="hf_c" data-k="*">Clear all filters</button>' : ''}</div>
+  <div class="slcs">${HF_KEYS.map(slicer).join('')}${PF.length ? `<div class="slc"><b>Product</b> <button class="x" data-act="hf_c" data-k="prod">clear</button><div class="chips">${PF.map(o => `<button class="chip sel" ${hfAttr('prod', o)}>${esc(o)}</button>`).join('')}</div></div>` : ''}</div>
+  <div class="cards">${tile('Opening stock', fmt(T(l => l.opening)) + ' units', 'Rs ' + fmtK(T(l => l.openingVal)))}${tile('Purchase', fmt(T(l => l.purchase)) + ' units', 'Rs ' + fmtK(T(l => l.purchaseVal)))}${tile('Net sold', fmt(sold) + ' units', 'Rs ' + fmtK(T(l => l.soldVal)))}${tile('Bonus given', fmt(T(l => l.bonus)) + ' units')}${tile('Closing stock', fmt(closing) + ' units', 'Rs ' + fmtK(T(l => l.closingVal)))}${tile('Returns', fmt(T(l => l.pret + l.sret)) + ' units', 'purchase ' + fmt(T(l => l.pret)) + ' · sales ' + fmt(T(l => l.sret)))}${tile('Stock cover', days == null ? '-' : days + ' days', 'closing at the sale rate')}${tile('Final bonus claim', 'Rs ' + fmtK(sum(rows, r => r.A.finalClaim)), 'valid claim after checks')}</div>
+  <div class="cards ch">${box('Purchase, sold and closing by month (units)', svgGrouped(byM.map(o => ({ label: o.label, key: o.key, vals: [o.purchase, o.sold, o.closing] })), ['Purchase', 'Sold', 'Closing'], ['#4472c4', '#e07b39', '#70ad47']))}
+    ${box('Top 10 selling products (units)', svgHBars(top, 'prod', F, ''))}${box('Lowest selling products (units)', svgHBars(low, 'prod', F, ''))}${box('Bonus given by product (units)', svgHBars(bon, 'prod', F, ''))}
+    ${box('Closing stock by product (units)', svgHBars(stk, 'prod', F, ''))}${box('Closing stock by distributor (units)', svgHBars(dstk, 'name', F, ''))}${ret.length ? box('Returns by product (units)', svgHBars(ret, 'prod', F, '')) : ''}</div>
+  <div class="card chart"><h4>Product summary (tap a heading to sort)</h4><div style="overflow-x:auto"><table class="t"><thead><tr><th><button class="x" data-act="hf_s" data-k="name" style="color:#555">Product</button></th>${th('purchase', 'Purchase')}${th('sold', 'Sold')}${th('bonus', 'Bonus')}${th('closing', 'Closing')}</tr></thead><tbody>${tab.map(o => `<tr><td><button class="x" ${hfAttr('prod', o.key)} style="color:#1d2b2a;text-align:left">${esc(o.label)}</button></td><td class="n">${fmt(o.purchase)}</td><td class="n">${fmt(o.sold)}</td><td class="n">${fmt(o.bonus)}</td><td class="n">${fmt(o.closing)}</td></tr>`).join('')}</tbody></table></div></div>
+  <p class="mut">Tap any bar, chip or product to filter everything. Tap again to undo.</p>`;
 }
 function viewPanel() {
   const yms = [...new Set(SSRS.map(r => r.ym).filter(Boolean))].sort().reverse();
@@ -1797,6 +1820,7 @@ function viewPanel() {
 }
 ACT.pn_filter = el => { ui.pnFilter = ui.pnFilter === el.dataset.k ? 'all' : el.dataset.k; render(); return false; };
 CHG.pnm = el => { ui.pnMonth = el.value; render(); };
+ACT.hf_s = el => { ui.dsort = el.dataset.k; render(); return false; };
 ACT.hf_t = el => { const F = ui.hf = ui.hf || {}, k = el.dataset.k, v = el.dataset.v, a = F[k] || []; F[k] = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); render(); return false; };
 ACT.hf_c = el => { if (el.dataset.k === '*') ui.hf = {}; else (ui.hf = ui.hf || {})[el.dataset.k] = []; render(); return false; };
 ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
