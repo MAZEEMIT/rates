@@ -1799,6 +1799,9 @@ function svgGrouped(items, names, cols) { // items: [{label,key,vals:[..]}]
 }
 /* ---- distributor and SPO info, each field editable when tapped (roadmap #2 inside #1) ---- */
 const EF_GET = (d, path) => { const [a, b, c] = path.split('.'); if (a === 'd') return d[b]; if (a === 'asm') return b === 'name' ? d.asm : d.asmPhone; if (a === 'fm') return d.fm ? d.fm[b] : ''; if (a === 'spo') return ((d.spos || [])[+b] || {})[c]; };
+function logEdit(d, f, v, who) { // every change made in Desk is recorded with its time, so DATAMAN can apply it exactly once
+  try { const L = DB.edits = DB.edits || []; L.push({ d: d.name, f, v: v == null ? '' : v, who: who || '', at: new Date().toISOString() }); if (L.length > 300) L.splice(0, L.length - 300); } catch (e) { }
+}
 function efSet(d, path, v) { const [a, b, c] = path.split('.'); if (a === 'd') d[b] = v; else if (a === 'asm') { if (b === 'name') d.asm = v; else d.asmPhone = v; } else if (a === 'fm') { d.fm = d.fm || { name: '', amount: 0, phone: '' }; d.fm[b] = v; } else if (a === 'spo') { const p = (d.spos || [])[+b]; if (!p) throw new Error('SPO row not found'); p[c] = v; if (c === 'pct' && v) p.fixed = 0; if (c === 'fixed' && v) p.pct = 0; } }
 const efKind = path => /phone$/i.test(path) || /\.phone$/.test(path) || path === 'asm.phone' ? 'tel' : /(pct|fixed|amount)$/.test(path) ? 'num' : 'text';
 function efField(d, path, label, suffix) {
@@ -1834,7 +1837,9 @@ CHG.ef = el => {
   if (!d) return toast('Did not save: distributor not found', true);
   if (kind === 'tel' && !phoneOk(v)) return toast('Not saved: contact number looks wrong (digits, +, - and spaces only)', true);
   if (kind === 'num') { v = v === '' ? 0 : parseFloat(v); if (!isFinite(v) || v < 0 || (/pct$/.test(path) && v > 100)) return toast('Not saved: enter a valid number' + (/pct$/.test(path) ? ' (0 to 100)' : ''), true); }
+  const pp = path.split('.'), who0 = pp[0] === 'spo' ? (((d.spos || [])[+pp[1]] || {}).name || '') : '';
   try { efSet(d, path, v); } catch (e) { return toast('Did not save: ' + e.message, true); }
+  logEdit(d, pp[0] === 'spo' ? 'spo.' + pp[2] : path, v, pp[0] === 'spo' && pp[2] !== 'name' ? (((d.spos || [])[+pp[1]] || {}).name || '') : who0);
   ui.edit = null; saveAll(); render(); toast('Saved' + (v === '' || v === 0 ? ' (empty)' : ': ' + v));
 };
 function viewDash() {
@@ -1905,22 +1910,25 @@ ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.datase
 ACT.pn_add = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
   if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
-  saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
+  logEdit(d, el.dataset.role === 'fm' ? 'fm.add' : 'spo.add', '', ''); saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
 };
 ACT.pn_del = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
   const who = el.dataset.role === 'fm' ? (d.fm && d.fm.name) : (d.spos[+el.dataset.i] || {}).name;
   if (!confirm('Remove ' + (who || 'this person') + '?')) return false;
   if (el.dataset.role === 'fm') d.fm = null; else d.spos.splice(+el.dataset.i, 1);
+  logEdit(d, el.dataset.role === 'fm' ? 'fm.del' : 'spo.del', '', who || '');
   saveAll(); render(); toast('Removed'); return false;
 };
 CHG.pn = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id), r = el.dataset.role, i = +el.dataset.i, f = el.dataset.f, val = el.value.trim();
   if (!d) return toast('Did not save: distributor not found', true);
   if (f === 'phone' && !phoneOk(val)) { render(); return toast('Not saved: contact number looks wrong (digits, +, - and spaces only)', true); }
+  const who0 = r === 'fm' ? ((d.fm && d.fm.name) || '') : r === 'asm' ? '' : (((d.spos || [])[i] || {}).name || '');
   if (r === 'asm') { if (f === 'name') d.asm = val; else d.asmPhone = val; }
   else if (r === 'fm') { d.fm = d.fm || { name: '', amount: 0 }; d.fm[f] = val; }
   else { const p = (d.spos || [])[i]; if (!p) return toast('Did not save: row not found', true); p[f] = val; }
+  logEdit(d, r === 'asm' ? 'asm.' + (f === 'name' ? 'name' : 'phone') : (r === 'fm' ? 'fm.' : 'spo.') + f, val, f === 'name' ? who0 : (r === 'fm' ? '' : (((d.spos || [])[i] || {}).name || '')));
   saveAll(); render(); toast('Saved ' + (f === 'name' ? 'name' : 'contact') + (val ? ': ' + val : ' (empty)'));
 };
 
@@ -2068,10 +2076,82 @@ function viewSync() {
   const rules = cache ? cache.files.rules.filter(r => r.status === 'active').length : 0;
   return `<h3>Sync with DATAMAN</h3><p class="mut">DATAMAN is your private GitHub repo that holds the shared AMSAL database. The token you paste below stays in this browser only. It is not saved in backups.</p>
   ${tok ? `<p>Token: <b>saved on this device</b>. <span class="mut">Last sync: ${last ? (last.ok ? 'success' : 'FAILED') + ' (' + esc(last.action) + ') ' + dmWhen(last.at) + (last.ok ? '' : ' - ' + esc(last.msg)) : 'never'}</span></p>
+  <div class="row"><button class="pri" data-act="sy_now" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Sync now'}</button></div><p class="mut">Sync now: gets what you trained in DATAMAN (you approve each change), then sends your work back.</p>${viewSyncReview()}
   <div class="row"><button class="pri" data-act="dm_test" ${DM.busy ? 'disabled' : ''}>Test connection</button><button class="pri" data-act="dm_pull" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Pull from DATAMAN'}</button><button class="x" data-act="dm_forget">Remove token</button></div>`
       : `<div class="row"><input type="password" id="dmtok" placeholder="Paste token (github_pat_...)" autocomplete="off" style="flex:1;min-width:200px"><button class="pri" data-act="dm_save">Save token</button></div>`}
   ${cache ? `<p class="mut">Last pull: ${dmWhen(cache.at)} (version ${esc(String(cache.sha).slice(0, 7))}). ${counts}. Active rules: ${rules}.</p>` : ''}
   ${log.length ? `<details><summary>Sync log (last ${Math.min(log.length, 5)})</summary>${log.slice(0, 5).map(l => `<div class="mut">${l.ok ? 'OK' : 'FAILED'} · ${esc(l.action)} · ${dmWhen(l.at)}${l.ok ? '' : ' · ' + esc(l.msg)}</div>`).join('')}</details>` : ''}`;
+}
+
+/* ---- two-way sync with DATAMAN: pull the inbox, review it, apply what is approved, then push this device's backup ---- */
+const syN = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
+function syDiff(inbox) {
+  const items = [], at = inbox.at || '', edits = DB.edits || [];
+  const pend = (dn, pre) => edits.some(e => syN(e.d) === syN(dn) && String(e.f).indexOf(pre) === 0 && (e.at || '') > at); // changed here after DATAMAN built this inbox: ours wins and is pushed next
+  const add = it => { it.id = items.length; items.push(it); };
+  const scalar = (d, key, val, label, pre, set) => {
+    if (val == null || val === '' || (typeof val === 'number' && !val)) return; const cur = d[key];
+    const blank = cur == null || cur === '' || (typeof cur === 'number' && !cur);
+    if (blank) add({ k: 'fill', label: d.name + ': ' + label, old: '', val, checked: true, set });
+    else if (String(cur) !== String(val) && !pend(d.name, pre)) add({ k: 'diff', label: d.name + ': ' + label, old: cur, val, checked: false, set });
+  };
+  (inbox.distributors || []).forEach(r => {
+    const keys = [r.name].concat(r.ssrNames || []).map(syN), d = (DB.dists || []).find(x => [x.name].concat(x.ssrNames || []).map(syN).some(k => keys.includes(k)));
+    if (!d) { add({ k: 'newdist', label: 'New distributor: ' + r.name, old: '', val: r.name, checked: true, rec: r }); return; }
+    [['phone', 'phone', 'phone', 'd.phone'], ['address', 'address', 'address', 'd.address'], ['city', 'city', 'city', 'd.city'], ['group', 'group', 'group', 'd.group']].forEach(([key, rk, lb, pre]) => scalar(d, key, r[rk], lb, pre, v => { d[key] = v; }));
+    scalar(d, 'asm', r.asm, 'ASM name', 'asm.name', v => { d.asm = v; }); scalar(d, 'asmPhone', r.asmPhone, 'ASM contact', 'asm.phone', v => { d.asmPhone = v; });
+    (r.spos || []).forEach(rp => {
+      if (!(rp.name || '').trim()) return; const p = (d.spos || []).find(x => syN(x.name) === syN(rp.name));
+      if (!p) { if (!pend(d.name, 'spo.')) add({ k: 'newspo', label: d.name + ': add SPO ' + rp.name, old: '', val: rp.name, checked: true, set: () => { (d.spos = d.spos || []).push({ name: rp.name, pct: +rp.pct || 0, fixed: +rp.fixed || 0, phone: rp.phone || '', address: rp.address || '' }); } }); return; }
+      scalar(p, 'phone', rp.phone, 'SPO ' + rp.name + ' contact', 'spo.phone', v => { p.phone = v; }); scalar(p, 'address', rp.address, 'SPO ' + rp.name + ' address', 'spo.address', v => { p.address = v; });
+      const rpay = +rp.pct > 0 ? { k: 'pct', v: +rp.pct } : +rp.fixed > 0 ? { k: 'fixed', v: +rp.fixed } : null, cpay = +p.pct > 0 ? { k: 'pct', v: +p.pct } : +p.fixed > 0 ? { k: 'fixed', v: +p.fixed } : null;
+      const pset = () => { if (rpay.k === 'pct') { p.pct = rpay.v; p.fixed = 0; } else { p.fixed = rpay.v; p.pct = 0; } }, lbl = d.name + ': SPO ' + rp.name + ' pay', show = x => x ? (x.k === 'pct' ? x.v + '%' : 'Rs ' + x.v) : '';
+      if (rpay && !cpay) add({ k: 'fill', label: lbl, old: '', val: show(rpay), checked: true, set: pset });
+      else if (rpay && cpay && (rpay.k !== cpay.k || rpay.v !== cpay.v) && !pend(d.name, 'spo.pct') && !pend(d.name, 'spo.fixed')) add({ k: 'diff', label: lbl, old: show(cpay), val: show(rpay), checked: false, set: pset });
+    });
+    if (r.fm) {
+      if (!d.fm) { if (!pend(d.name, 'fm.')) add({ k: 'newspo', label: d.name + ': add FM ' + (r.fm.name || ''), old: '', val: r.fm.name || '', checked: true, set: () => { d.fm = { name: r.fm.name || '', amount: +r.fm.amount || 0, phone: r.fm.phone || '' }; } }); }
+      else { scalar(d.fm, 'name', r.fm.name, 'FM name', 'fm.name', v => { d.fm.name = v; }); scalar(d.fm, 'phone', r.fm.phone, 'FM contact', 'fm.phone', v => { d.fm.phone = v; }); scalar(d.fm, 'amount', +r.fm.amount || 0, 'FM pay', 'fm.amount', v => { d.fm.amount = +v; }); }
+    }
+  });
+  DB.aliases = DB.aliases || {}; const na = Object.keys(inbox.aliases || {}).filter(k => !(k in DB.aliases));
+  if (na.length) add({ k: 'fill', label: na.length + ' new product name match' + (na.length > 1 ? 'es' : ''), old: '', val: 'from DATAMAN', checked: true, set: () => na.forEach(k => { DB.aliases[k] = inbox.aliases[k]; }) });
+  Object.keys(inbox.aliases || {}).filter(k => k in DB.aliases && DB.aliases[k] !== inbox.aliases[k]).forEach(k => add({ k: 'diff', label: 'Product match ' + k.split('|')[0], old: DB.aliases[k], val: inbox.aliases[k], checked: false, set: v => { DB.aliases[k] = v; } }));
+  DB.vouchers = DB.vouchers || []; const have = new Set(DB.vouchers.map(v => v.no)), nv = (inbox.vouchers || []).filter(v => !have.has(v.no));
+  if (nv.length) add({ k: 'fill', label: nv.length + ' voucher' + (nv.length > 1 ? 's' : '') + ' not in this browser (' + nv.map(v => v.no).join(', ') + ')', old: '', val: 'from DATAMAN', checked: true, set: () => nv.forEach(v => DB.vouchers.push({ no: v.no, date: v.date, spec: v.spec })) });
+  if ((+inbox.voucherSeq || 0) > (+DB.voucherSeq || 0)) add({ k: 'fill', label: 'Voucher counter', old: DB.voucherSeq || 1, val: inbox.voucherSeq, checked: true, set: v => { DB.voucherSeq = +v; } });
+  return items;
+}
+ACT.sy_now = async () => {
+  if (!DM.get(DM.KT)) { toast('Paste your DATAMAN token first (below).', true); return false; }
+  if (DM.busy) return false; DM.busy = true; render();
+  try {
+    let inbox = null;
+    try { inbox = JSON.parse(await DM.api('/contents/sync/inbox.json?ref=' + DM.branch, true)); }
+    catch (e) { if (!/not found/i.test(e.message)) throw e; }
+    const items = inbox ? syDiff(inbox) : [];
+    ui.sync = { items, at: inbox && inbox.at, none: !inbox };
+    DM.log('sync pull', true, inbox ? items.length + ' change(s) to review' : 'DATAMAN has nothing to send yet');
+    if (!items.length) { ui.sync = null; DM.busy = false; await backupNow('sync'); toast(inbox ? 'In sync. Nothing new from DATAMAN. Your changes were sent.' : 'DATAMAN has nothing to send yet. Your changes were sent.'); return false; }
+    toast(items.length + ' change(s) from DATAMAN to review below.');
+  } catch (e) { DM.log('sync pull', false, e.message); toast('Sync failed: ' + e.message, true); }
+  DM.busy = false; render(); return false;
+};
+CHG.sy_pick = el => { const it = ((ui.sync || {}).items || [])[+el.dataset.i]; if (it) it.checked = el.checked; };
+ACT.sy_cancel = () => { ui.sync = null; render(); return false; };
+ACT.sy_apply = async () => {
+  const S = ui.sync; if (!S) return false; let n = 0;
+  S.items.filter(it => it.checked).forEach(it => {
+    if (it.k === 'newdist') { const r = clone(it.rec); r.id = (DB.dists || []).some(x => x.id === r.id) || !r.id ? 'd_' + Date.now() + '_' + n : r.id; r.spos = r.spos || []; DB.dists.push(r); }
+    else it.set(it.val); n++; });
+  ui.sync = null; saveAll(); render(); DM.log('sync apply', true, n + ' change(s) applied'); toast(n + ' change(s) applied. Sending your backup now...');
+  await backupNow('sync'); return false;
+};
+function viewSyncReview() {
+  const S = ui.sync; if (!S) return '';
+  return `<div class="card"><h4>Review changes from DATAMAN (${S.items.length})</h4><p class="mut">Ticked = will be applied. Blanks are filled automatically (ticked). Where both sides have a value and they differ, nothing is ticked: choose yourself.</p>
+  ${S.items.map((it, i) => `<label class="efrow" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd,#ddd)"><input type="checkbox" data-chg="sy_pick" data-i="${i}" ${it.checked ? 'checked' : ''}><span><b>${esc(it.label)}</b><br>${it.k === 'diff' ? `<span class="mut">here:</span> ${esc(String(it.old))} <span class="mut">DATAMAN:</span> <b>${esc(String(it.val))}</b>` : `<span class="mut">${it.old === '' ? 'new' : 'now ' + esc(String(it.old))}:</span> ${esc(String(it.val))}`}</span></label>`).join('')}
+  <div class="row"><button class="pri" data-act="sy_apply">Apply ticked and send my backup</button><button data-act="sy_cancel">Cancel</button></div></div>`;
 }
 ACT.dm_save = () => {
   const v = ($('#dmtok') || {}).value ? $('#dmtok').value.trim() : '';
@@ -2112,7 +2192,7 @@ function viewBackup() {
     <label class="btn">Restore from file<input type="file" accept=".json" hidden data-chg="restore"></label><button data-act="bk_restore">Restore latest from DATAMAN</button></div>${resBox}
   <table class="t"><thead><tr><th>What</th><th>Status</th><th>When</th><th>Detail</th></tr></thead><tbody>
   ${row('Backup in this browser', 'backup in browser')}${row('Backup in DATAMAN', 'backup upload', DM.get(DM.KT) ? '' : 'paste your token below to turn this on')}
-  ${row('Backup file download', 'backup file download')}${row('Restore', 'restore')}${row('DATAMAN connection test', 'test')}${row('DATAMAN pull', 'pull')}</tbody></table>
+  ${row('Backup file download', 'backup file download')}${row('Restore', 'restore')}${row('DATAMAN connection test', 'test')}${row('DATAMAN pull', 'pull')}${row('Sync: get from DATAMAN', 'sync pull')}${row('Sync: applied', 'sync apply')}</tbody></table>
   ${viewSync()}
   ${log.length ? `<h4>History (last ${Math.min(log.length, 15)})</h4><table class="t"><tbody>${log.slice(0, 15).map(l => `<tr><td>${l.ok ? okc : badc}</td><td>${esc(l.action)}</td><td>${esc(dmWhen(l.at))}</td><td class="mut">${esc(l.ok ? '' : l.msg)}</td></tr>`).join('')}</tbody></table>` : ''}`;
 }
