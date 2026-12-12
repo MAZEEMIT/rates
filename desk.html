@@ -1734,6 +1734,34 @@ function hfRows() {
 }
 const hfPass = (r, F) => HF_KEYS.every(k => !(F[k[0]] || []).length || F[k[0]].includes(r[k[0]]));
 const hfAttr = (k, v) => `data-act="hf_t" data-k="${k}" data-v="${esc(v)}"`;
+/* ---- tap detail: full numbers for the tapped bar, slice, chip or cell ---- */
+function prodAgg(rs) {
+  const m = {}; rs.forEach(r => (r.A.rows || []).forEach(x => { const n = (x.prod && x.prod.name) || x.name || '?'; const o = (m[n] = m[n] || { name: n, purchase: 0, sold: 0, bonus: 0, closing: 0, closingVal: 0, ret: 0, soldVal: 0 });
+    o.purchase += +x.purchase || 0; o.sold += +x.net0 || 0; o.bonus += +x.bonus || 0; o.closing += +x.closing || 0; o.closingVal += +x.closingVal || (+x.closing || 0) * (x.tp || 0); o.ret += (+x.pret || 0) + (+x.sret || 0); o.soldVal += +x.netVal || 0; }));
+  return Object.values(m).map(o => Object.assign(o, { cover: o.sold > 0 ? o.closing / o.sold * 30 : (o.closing > 0 ? Infinity : null) }));
+}
+const coverCell = v => v === Infinity ? '<span class="cworst">no sale</span>' : v == null ? '-' : (v >= 90 ? '<span class="cworst">' + Math.round(v) + ' d</span>' : v < 30 ? '<span class="cbest">' + Math.round(v) + ' d</span>' : Math.round(v) + ' d');
+function prodTableHTML(arr, firstLabel) {
+  arr = arr.slice().sort((a, b) => b.sold - a.sold);
+  return `<div style="overflow-x:auto"><table class="t"><thead><tr><th>${firstLabel}</th><th class="n">Purchase</th><th class="n">Sold</th><th class="n">Bonus</th><th class="n">Closing</th><th class="n">Closing Rs</th><th class="n">Stock lasts</th><th class="n">Returns</th></tr></thead><tbody>${arr.map(o => `<tr><td>${esc(o.name)}</td><td class="n">${fmt(o.purchase)}</td><td class="n">${fmt(o.sold)}</td><td class="n">${fmt(o.bonus)}</td><td class="n">${fmt(o.closing)}</td><td class="n">${fmt(o.closingVal)}</td><td class="n">${coverCell(o.cover)}</td><td class="n">${fmt(o.ret)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function distTableHTML(rs, firstKey) { // one row per distributor, or per month when firstKey = 'ym'
+  const g = {}; rs.forEach(r => { const k = r[firstKey]; (g[k] = g[k] || []).push(r); });
+  return `<div style="overflow-x:auto"><table class="t"><thead><tr><th>${firstKey === 'ym' ? 'Month' : 'Distributor'}</th><th class="n">Sale Rs</th><th class="n">Purchase</th><th class="n">Sold</th><th class="n">Bonus</th><th class="n">Claim Rs</th><th class="n">Closing</th><th class="n">Stock lasts</th><th class="n">Gaps</th></tr></thead><tbody>${Object.keys(g).sort().map(k => { const a = cmpAgg(g[k]); return `<tr><td>${esc(firstKey === 'ym' ? ymLabel(k) : k)}</td><td class="n">${fmt(a.sale)}</td><td class="n">${fmt(a.purchase)}</td><td class="n">${fmt(a.sold)}</td><td class="n">${fmt(a.bonus)}</td><td class="n">${fmt(a.claim, 2)}</td><td class="n">${fmt(a.closing)}</td><td class="n">${coverCell(a.cover)}</td><td class="n">${a.gaps}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function detailHTML(all, F) {
+  const d = ui.dtl; if (!d) return '';
+  const noK = Object.assign({}, F, { [d.k]: [] }), base = all.filter(r => hfPass(r, noK));
+  let title, inner;
+  if (d.k === 'prod') { const per = {}; base.forEach(r => { const a = prodAgg([r]).find(x => x.name === d.v); if (a) (per[r.name] = per[r.name] || []).push(a); });
+    const rows = Object.keys(per).map(n => { const o = { name: n, purchase: 0, sold: 0, bonus: 0, closing: 0, closingVal: 0, ret: 0 }; per[n].forEach(a => ['purchase', 'sold', 'bonus', 'closing', 'closingVal', 'ret'].forEach(k => o[k] += a[k])); o.cover = o.sold > 0 ? o.closing / o.sold * 30 : (o.closing > 0 ? Infinity : null); return o; });
+    title = d.v + ' by distributor'; inner = rows.length ? prodTableHTML(rows, 'Distributor') + '<p class="mut">Red stock-lasts = slow (90+ days or no sale). Green = fast (under 30 days). Use Compare &gt; Stock transfer to move stock.</p>' : '<p class="mut">No data.</p>'; }
+  else { const rs = base.filter(r => r[d.k] === d.v); title = (d.k === 'ym' ? ymLabel(d.v) : d.v) + (d.k === 'name' ? ': products' : ': distributors');
+    inner = d.k === 'name' ? (() => { const a = cmpAgg(rs); return `<p>Net sale Rs ${fmt(a.sale)} · Final claim Rs ${fmt(a.claim, 2)} (${a.pct.toFixed(2)}%) · Stock gaps ${a.gaps} · Negatives ${a.negs} · Invalid bonus ${a.invalid}</p>` + prodTableHTML(prodAgg(rs), 'Product'); })() : distTableHTML(rs, 'name'); }
+  return `<div class="card chart" id="dtl"><h4>Full details: ${esc(title)} <button class="x" data-act="dtl_close">close</button></h4>${inner}</div>`;
+}
+ACT.dtl_close = () => { ui.dtl = null; ui.cdet = null; render(); return false; };
+const scrollTo_ = id => setTimeout(() => { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
 function svgBarsLine(items, F) { // items: [{label,key,v,line}] bars = v, line = second series
   if (!items.length) return '<p class="mut">No data.</p>';
   const W = 360, H = 170, L = 6, B = 26, T = 14, n = items.length, bw = Math.min(34, (W - L * 2) / n * 0.6), mx = Math.max(1, ...items.map(x => x.v)), ml = Math.max(1, ...items.map(x => x.line));
@@ -1758,8 +1786,8 @@ function svgHBars(items, k, F, unit) {
   unit = unit === undefined ? 'Rs ' : unit; // items: [{label,v,key}] sorted desc
   if (!items.length) return '<p class="mut">No data.</p>';
   const mx = Math.max(1, ...items.map(x => x.v)), rh = 24, W = 360, lw = 110;
-  return `<svg viewBox="0 0 ${W} ${items.length * rh + 4}" width="100%" role="img">${items.map((it, i) => { const w = (W - lw - 50) * it.v / mx, sel = (F[k] || []).includes(it.key);
-    return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: ${unit}${fmt(it.v)}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}</text></g>`; }).join('')}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${items.length * rh + 4}" width="100%" role="img">${items.map((it, i) => { const w = (W - lw - 85) * it.v / mx, sel = (F[k] || []).includes(it.key);
+    return `<g ${hfAttr(k, it.key)} style="cursor:pointer"><title>${esc(it.label)}: ${unit}${fmt(it.v)}${it.t ? ' (' + (it.v / it.t * 100).toFixed(1) + '% of total)' : ''}</title><text x="0" y="${i * rh + 15}" font-size="10" fill="#333">${esc(it.label.length > 18 ? it.label.slice(0, 17) + '…' : it.label)}</text><rect x="${lw}" y="${i * rh + 4}" width="${Math.max(2, w)}" height="16" fill="${sel ? '#0e3f3c' : '#4472c4'}" rx="2"/><text x="${lw + Math.max(2, w) + 4}" y="${i * rh + 16}" font-size="10" fill="#333">${fmtK(it.v)}${it.t ? ' \u00b7 ' + (it.v / it.t * 100).toFixed(0) + '%' : ''}</text></g>`; }).join('')}</svg>`;
 }
 function svgGrouped(items, names, cols) { // items: [{label,key,vals:[..]}]
   if (!items.length) return '<p class="mut">No data.</p>';
@@ -1819,13 +1847,14 @@ function viewDash() {
   const sold = T(l => l.sold), closing = T(l => l.closing), days = sold > 0 ? Math.round(closing / (sold / months) * 30) : null;
   const grp = (key, label) => { const m = {}; lines.forEach(l => { const k = l[key]; (m[k] = m[k] || { key: k, label: label ? label(k) : k, sold: 0, purchase: 0, closing: 0, closingVal: 0, bonus: 0, ret: 0, soldVal: 0 }); const o = m[k]; o.sold += l.sold; o.purchase += l.purchase; o.closing += l.closing; o.closingVal += l.closingVal; o.bonus += l.bonus; o.ret += l.pret + l.sret; o.soldVal += l.soldVal; }); return Object.values(m); };
   const prods = grp('name'), byM = grp('ym', ymLabel).sort((a, b) => a.key.localeCompare(b.key)), byD = grp('dist');
-  const it = (arr, f) => arr.map(o => ({ label: o.label, key: o.key, v: f(o) }));
-  const top = it(prods.filter(o => o.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, 10), o => o.sold);
-  const low = it(prods.filter(o => (o.purchase > 0 || o.closing > 0)).sort((a, b) => a.sold - b.sold).slice(0, 10), o => o.sold);
-  const bon = it(prods.filter(o => o.bonus > 0).sort((a, b) => b.bonus - a.bonus).slice(0, 8), o => o.bonus);
-  const stk = it(prods.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing);
-  const ret = it(prods.filter(o => o.ret > 0).sort((a, b) => b.ret - a.ret).slice(0, 6), o => o.ret);
-  const dstk = it(byD.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing);
+  const it = (arr, f, tot) => arr.map(o => ({ label: o.label, key: o.key, v: f(o), t: tot }));
+  const TS = sum(prods, o => o.sold), TB = sum(prods, o => o.bonus), TC = sum(prods, o => o.closing), TR = sum(prods, o => o.ret), TD = sum(byD, o => o.closing);
+  const top = it(prods.filter(o => o.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, 10), o => o.sold, TS);
+  const low = it(prods.filter(o => (o.purchase > 0 || o.closing > 0)).sort((a, b) => a.sold - b.sold).slice(0, 10), o => o.sold, TS);
+  const bon = it(prods.filter(o => o.bonus > 0).sort((a, b) => b.bonus - a.bonus).slice(0, 8), o => o.bonus, TB);
+  const stk = it(prods.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing, TC);
+  const ret = it(prods.filter(o => o.ret > 0).sort((a, b) => b.ret - a.ret).slice(0, 6), o => o.ret, TR);
+  const dstk = it(byD.filter(o => o.closing > 0).sort((a, b) => b.closing - a.closing).slice(0, 8), o => o.closing, TD);
   const slicer = ([k, label]) => { const opts = [...new Set(all.map(r => r[k]))].sort((a, b) => k === 'ym' ? b.localeCompare(a) : a.localeCompare(b)); if (opts.length < 2 && !(F[k] || []).length) return '';
     return `<div class="slc"><b>${label}</b>${(F[k] || []).length ? ` <button class="x" data-act="hf_c" data-k="${k}">clear</button>` : ''}<div class="chips">${opts.map(o => `<button class="chip ${(F[k] || []).includes(o) ? 'sel' : ''}" ${hfAttr(k, o)}>${esc(k === 'ym' ? ymLabel(o) : o)}</button>`).join('')}</div></div>`; };
   const tile = (l, v, sub) => `<div class="card"><div class="mut">${l}</div><b>${v}</b>${sub ? `<div class="mut">${sub}</div>` : ''}</div>`;
@@ -1842,6 +1871,7 @@ function viewDash() {
   <div class="cards ch">${box('Purchase, sold and closing by month (units)', svgGrouped(byM.map(o => ({ label: o.label, key: o.key, vals: [o.purchase, o.sold, o.closing] })), ['Purchase', 'Sold', 'Closing'], ['#4472c4', '#e07b39', '#70ad47']))}
     ${box('Top 10 selling products (units)', svgHBars(top, 'prod', F, ''))}${box('Lowest selling products (units)', svgHBars(low, 'prod', F, ''))}${box('Bonus given by product (units)', svgHBars(bon, 'prod', F, ''))}
     ${box('Closing stock by product (units)', svgHBars(stk, 'prod', F, ''))}${box('Closing stock by distributor (units)', svgHBars(dstk, 'name', F, ''))}${ret.length ? box('Returns by product (units)', svgHBars(ret, 'prod', F, '')) : ''}</div>
+  ${detailHTML(all, F)}
   <div class="card chart"><h4>Product summary (tap a heading to sort)</h4><div style="overflow-x:auto"><table class="t"><thead><tr><th><button class="x" data-act="hf_s" data-k="name" style="color:#555">Product</button></th>${th('purchase', 'Purchase')}${th('sold', 'Sold')}${th('bonus', 'Bonus')}${th('closing', 'Closing')}</tr></thead><tbody>${tab.map(o => `<tr><td><button class="x" ${hfAttr('prod', o.key)} style="color:#1d2b2a;text-align:left">${esc(o.label)}</button></td><td class="n">${fmt(o.purchase)}</td><td class="n">${fmt(o.sold)}</td><td class="n">${fmt(o.bonus)}</td><td class="n">${fmt(o.closing)}</td></tr>`).join('')}</tbody></table></div></div>
   <p class="mut">Tap any bar, chip or product to filter everything. Tap again to undo.</p>`;
 }
@@ -1865,7 +1895,11 @@ function viewPanel() {
 ACT.pn_filter = el => { ui.pnFilter = ui.pnFilter === el.dataset.k ? 'all' : el.dataset.k; render(); return false; };
 CHG.pnm = el => { ui.pnMonth = el.value; render(); };
 ACT.hf_s = el => { ui.dsort = el.dataset.k; render(); return false; };
-ACT.hf_t = el => { const F = ui.hf = ui.hf || {}, k = el.dataset.k, v = el.dataset.v, a = F[k] || []; F[k] = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); render(); return false; };
+ACT.hf_t = el => {
+  const k = el.dataset.k, v = el.dataset.v;
+  if (k === 'cmp') { ui.cdet = ui.cdet === v ? null : v; render(); if (ui.cdet) scrollTo_('cdet'); return false; }
+  const F = ui.hf = ui.hf || {}, a = F[k] || [], on = !a.includes(v); F[k] = on ? a.concat(v) : a.filter(x => x !== v);
+  ui.dtl = on ? { k, v } : (ui.dtl && ui.dtl.k === k && ui.dtl.v === v ? null : ui.dtl); render(); if (on) scrollTo_('dtl'); return false; };
 ACT.hf_c = el => { if (el.dataset.k === '*') ui.hf = {}; else (ui.hf = ui.hf || {})[el.dataset.k] = []; render(); return false; };
 ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
 ACT.pn_add = el => {
@@ -1917,9 +1951,16 @@ function xferView() {
   <div class="row">${inp('slow', 'Slow if stock lasts at least (days)')}${inp('fast', 'Fast if stock lasts under (days)')}${inp('target', 'Aim to leave (days)')}</div>
   ${X.skipped.length ? `<div class="alert">No ${esc(ymLabel(X.latest))} SSR for: ${esc(X.skipped.join(', '))}. They are left out.</div>` : ''}
   <div class="cards"><div class="card"><div class="mut">Suggested moves</div><b>${X.moves.length}</b></div><div class="card"><div class="mut">Units to move</div><b>${fmt(tot)}</b></div><div class="card"><div class="mut">Value at TP</div><b>Rs ${fmtK(val)}</b></div></div>
-  ${X.moves.length ? `<div class="row"><button class="pri" data-act="x_print">Print transfer report</button></div><div style="overflow-x:auto"><table class="t"><thead><tr><th>Product</th><th>From (slow)</th><th>To (fast)</th><th class="n">Qty</th><th class="n">Sender stock lasts</th><th class="n">Receiver stock lasts</th></tr></thead><tbody>${X.moves.map(m => `<tr><td>${esc(m.product)}</td><td>${esc(m.from)}</td><td>${esc(m.to)}</td><td class="n"><b>${fmt(m.qty)}</b></td><td class="n">${coverTxt(m.fromCover)}</td><td class="n">${coverTxt(m.toCover)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">No transfer suggested with these settings. Try a lower "Slow" number or a higher "Fast" number.</p>'}
+  ${X.moves.length ? `<div class="row"><button class="pri" data-act="x_print">Print transfer report</button></div><div style="overflow-x:auto"><table class="t"><thead><tr><th>Product</th><th>From (slow)</th><th>To (fast)</th><th class="n">Qty</th><th class="n">Sender stock lasts</th><th class="n">Receiver stock lasts</th></tr></thead><tbody>${X.moves.map(m => `<tr><td><button class="x" data-act="x_prod" data-p="${esc(m.product)}" style="color:#1d2b2a;text-align:left">${esc(m.product)}</button></td><td>${esc(m.from)}</td><td>${esc(m.to)}</td><td class="n"><b>${fmt(m.qty)}</b></td><td class="n">${coverTxt(m.fromCover)}</td><td class="n">${coverTxt(m.toCover)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">No transfer suggested with these settings. Try a lower "Slow" number or a higher "Fast" number.</p>'}
+  ${xferDetail(X)}
   <p class="mut">How it works: a distributor is <b>slow</b> on a product when its closing stock would last ${X.cfg.slow} days or more at its own sale rate, or it sold none. It keeps ${X.cfg.target} days of stock and the rest can move. A distributor is <b>fast</b> when its stock lasts under ${X.cfg.fast} days, and it is topped up to ${X.cfg.target} days. Based on SSR quantities only. Check expiry dates before moving stock.</p>`;
 }
+function xferDetail(X) {
+  const pn = ui.xprod; if (!pn || !X.cells[pn]) return '';
+  const row = X.cells[pn];
+  return `<div class="card chart" id="xdet"><h4>Full details: ${esc(pn)} <button class="x" data-act="x_prod" data-p="${esc(pn)}">close</button></h4><div style="overflow-x:auto"><table class="t"><thead><tr><th>Distributor</th><th class="n">Sold / month</th><th class="n">Closing</th><th class="n">Stock lasts</th><th class="n">Closing Rs</th></tr></thead><tbody>${Object.keys(row).map(n => { const c = row[n]; return `<tr><td>${esc(n)}</td><td class="n">${fmt(Math.round(c.sold))}</td><td class="n">${fmt(c.closing)}</td><td class="n">${coverCell(c.cover)}</td><td class="n">${fmt(c.closing * (c.tp || 0))}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+ACT.x_prod = el => { ui.xprod = ui.xprod === el.dataset.p ? null : el.dataset.p; render(); if (ui.xprod) scrollTo_('xdet'); return false; };
 ACT.x_d = el => { const dn = [...new Set(hfRows().map(r => r.name))], cur = ui.xd && ui.xd.length ? ui.xd : dn, v = el.dataset.v; ui.xd = cur.includes(v) ? cur.filter(x => x !== v) : cur.concat(v); if (!ui.xd.length) ui.xd = dn; render(); return false; };
 CHG.xcfg = el => { const v = Math.max(1, parseInt(el.value, 10) || 1); ui.xcfg = Object.assign({}, ui.xcfg || {}, { [el.dataset.k]: v }); render(); };
 ACT.x_print = () => { const X = xferCalc(); const html = `<div class="r-head"><img src="${LOGOS.beon}"><div style="text-align:right"><div class="r-h2">Stock Transfer Report</div><div class="r-small">Month: ${esc(ymLabel(X.latest))} · sales based on ${X.win === 1 ? 'this month' : 'last 3 months average'}</div></div></div>
@@ -1936,6 +1977,14 @@ function cmpAgg(rs) {
 const CMP_M = [['sale', 'Net sale (Rs)', v => fmt(v), 'hi'], ['purchase', 'Purchase (units)', v => fmt(v), null], ['sold', 'Sold (units)', v => fmt(v), 'hi'], ['bonus', 'Bonus given (units)', v => fmt(v), null],
   ['claim', 'Final bonus claim (Rs)', v => fmt(v, 2), null], ['pct', 'Claim % of sale', v => v.toFixed(2) + '%', 'lo'], ['closing', 'Closing stock (units)', v => fmt(v), null], ['closingVal', 'Closing stock (Rs)', v => fmt(v), null],
   ['cover', 'Stock cover (days)', v => v == null ? '-' : Math.round(v), 'lo'], ['ret', 'Returns (units)', v => fmt(v), 'lo'], ['gaps', 'Stock gaps', v => fmt(v), 'lo'], ['negs', 'Negative stock', v => fmt(v), 'lo'], ['invalid', 'Invalid bonus products', v => fmt(v), 'lo']];
+function cmpDetail(all, mode, cols) {
+  if (!ui.cdet) return '';
+  const rs = mode === 'dist' ? all.filter(r => r.ym === ui.cm && r.name === ui.cdet) : all.filter(r => r.name === ui.cd && ymLabel(r.ym) === ui.cdet);
+  if (!rs.length) return '';
+  const a = cmpAgg(rs);
+  return `<div class="card chart" id="cdet"><h4>Full details: ${esc(ui.cdet)} ${mode === 'dist' ? '(' + esc(ymLabel(ui.cm)) + ')' : '(' + esc(ui.cd) + ')'} <button class="x" data-act="dtl_close">close</button></h4>
+  <p>Net sale Rs ${fmt(a.sale)} · Final claim Rs ${fmt(a.claim, 2)} (${a.pct.toFixed(2)}%) · Stock gaps ${a.gaps} · Negatives ${a.negs} · Invalid bonus ${a.invalid}</p>${prodTableHTML(prodAgg(rs), 'Product')}</div>`;
+}
 function viewCompare() {
   const all = hfRows(), months = [...new Set(all.map(r => r.ym))].sort().reverse(), dnames = [...new Set(all.map(r => r.name))].sort();
   const mode = ui.cmode || 'dist'; if (!ui.cm || !months.includes(ui.cm)) ui.cm = months[0]; if (!ui.cd || !dnames.includes(ui.cd)) ui.cd = dnames[0];
@@ -1944,14 +1993,15 @@ function viewCompare() {
   if (mode === 'dist') cols = dnames.map(n => ({ label: n, ag: cmpAgg(all.filter(r => r.ym === ui.cm && r.name === n)), has: all.some(r => r.ym === ui.cm && r.name === n) })).filter(c => c.has);
   else cols = months.slice().reverse().map(m => ({ label: ymLabel(m), ag: cmpAgg(all.filter(r => r.ym === m && r.name === ui.cd)), has: all.some(r => r.ym === m && r.name === ui.cd) })).filter(c => c.has);
   const best = (k, dir) => { const vs = cols.map(c => c.ag[k]).filter(v => v != null); if (cols.length < 2 || !vs.length) return {}; return { b: dir === 'hi' ? Math.max(...vs) : Math.min(...vs), w: dir === 'hi' ? Math.min(...vs) : Math.max(...vs) }; };
-  const head = `<tr><th class="stk">Measure</th>${cols.map(c => `<th class="n">${esc(c.label)}</th>`).join('')}</tr>`;
-  const body = CMP_M.map(([k, l, f, dir]) => { const bw = dir ? best(k, dir) : {}; return `<tr class="${ui.cmet === k ? 'sel' : ''}"><td class="stk"><button class="x" data-act="cmp_met" data-k="${k}" style="color:#1d2b2a;text-align:left">${l}</button></td>${cols.map(c => { const v = c.ag[k]; const cls = bw.b != null && v === bw.b && bw.b !== bw.w ? 'cbest' : bw.w != null && v === bw.w && bw.b !== bw.w ? 'cworst' : ''; return `<td class="n ${cls}">${f(v)}</td>`; }).join('')}</tr>`; }).join('');
+  const head = `<tr><th class="stk">Measure</th>${cols.map(c => `<th class="n"><button class="x" data-act="hf_t" data-k="cmp" data-v="${esc(c.label)}">${esc(c.label)}</button></th>`).join('')}</tr>`;
+  const body = CMP_M.map(([k, l, f, dir]) => { const bw = dir ? best(k, dir) : {}; return `<tr class="${ui.cmet === k ? 'sel' : ''}"><td class="stk"><button class="x" data-act="cmp_met" data-k="${k}" style="color:#1d2b2a;text-align:left">${l}</button></td>${cols.map(c => { const v = c.ag[k]; const cls = bw.b != null && v === bw.b && bw.b !== bw.w ? 'cbest' : bw.w != null && v === bw.w && bw.b !== bw.w ? 'cworst' : ''; return `<td class="n ${cls}" data-act="hf_t" data-k="cmp" data-v="${esc(c.label)}" style="cursor:pointer">${f(v)}</td>`; }).join('')}</tr>`; }).join('');
   const mdef = CMP_M.find(m => m[0] === ui.cmet), items = cols.map(c => ({ label: c.label, key: c.label, v: Math.max(0, +c.ag[ui.cmet] || 0) })).sort((a, b) => mode === 'dist' ? b.v - a.v : 0);
   if (mode === 'xfer') return `<h3>Compare</h3><div class="row"><button data-act="cmp_mode" data-m="dist">Distributors, one month</button><button data-act="cmp_mode" data-m="month">One distributor, all months</button><button class="on" data-act="cmp_mode" data-m="xfer">Stock transfer</button></div>${xferView()}`;
   return `<h3>Compare</h3><div class="row"><button class="${mode === 'dist' ? 'on' : ''}" data-act="cmp_mode" data-m="dist">Distributors, one month</button><button class="${mode === 'month' ? 'on' : ''}" data-act="cmp_mode" data-m="month">One distributor, all months</button><button class="${mode === 'xfer' ? 'on' : ''}" data-act="cmp_mode" data-m="xfer">Stock transfer</button></div>
   <div class="row">${mode === 'dist' ? `<label>Month <select data-chg="cmp_sel" data-k="cm">${months.map(m => `<option value="${m}" ${ui.cm === m ? 'selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></label>` : `<label>Distributor <select data-chg="cmp_sel" data-k="cd">${dnames.map(n => `<option ${ui.cd === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`}</div>
   ${cols.length ? `<p class="mut"><span class="cbest">green</span> = best, <span class="cworst">red</span> = weakest. Tap a measure to chart it.</p><div style="overflow-x:auto"><table class="t cmp"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <div class="card chart"><h4>${esc(mdef[1])}</h4>${svgHBars(items, 'cmp', {}, '')}</div>` : '<p class="mut">No SSR for this choice.</p>'}`;
+  <div class="card chart"><h4>${esc(mdef[1])}</h4>${svgHBars(items.map(o => Object.assign(o, { t: mode === 'dist' ? items.reduce((a, x) => a + x.v, 0) : 0 })), 'cmp', { cmp: ui.cdet ? [ui.cdet] : [] }, '')}</div>
+  ${cmpDetail(all, mode, cols)}` : '<p class="mut">No SSR for this choice.</p>'}`;
 }
 ACT.cmp_mode = el => { ui.cmode = el.dataset.m; render(); return false; };
 ACT.cmp_met = el => { ui.cmet = el.dataset.k; render(); return false; };
