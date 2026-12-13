@@ -69,3 +69,14 @@ test('bankFor: net payable 50,000 or less -> company account; above -> Hafiz Ghu
   assert.strictEqual(C.bankFor(125840).acc, '11670108534439');
 });
 test('company IBAN ends with the account number digits', () => assert.ok(C.BANKS.company.iban.endsWith(C.BANKS.company.acc.slice(4))));
+
+// #4 Team tab: CV reading fills what it can; the user checks every field.
+test('parseCv: name, phone, email, CNIC, address, education, experience', () => {
+  const cv = ['CURRICULUM VITAE', 'MUHAMMAD ALI KHAN', 'Mobile: +92 300 1234567', 'Email: ali.khan@example.com', 'CNIC: 31201-1234567-1', 'Address: House 5, Street 2, Bahawalpur',
+    'Education', 'B.Com, Islamia University Bahawalpur, 2018', 'Experience', 'SPO at ABC Pharma, 2019-2024', 'Skills', 'Excel'].join('\n');
+  const r = C.parseCv(cv);
+  assert.strictEqual(r.name, 'Muhammad Ali Khan'); assert.strictEqual(r.phone, '03001234567'); assert.strictEqual(r.email, 'ali.khan@example.com');
+  assert.strictEqual(r.cnic, '31201-1234567-1'); assert.match(r.address, /Bahawalpur/); assert.match(r.education, /B\.Com/); assert.match(r.experience, /ABC Pharma/); assert.doesNotMatch(r.experience, /Excel/);
+});
+test('parseCv: empty or unreadable text gives an empty result, never throws', () => { assert.strictEqual(JSON.stringify(C.parseCv('')), '{}'); assert.strictEqual(JSON.stringify(C.parseCv(null)), '{}'); });
+test('parseCv: 03xx phone without country code is kept as is', () => assert.strictEqual(C.parseCv('Ali Raza\n0345-7654321').phone, '03457654321'));

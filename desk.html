@@ -891,6 +891,28 @@ C.BANKS = {
 };
 C.bankFor = (net, limit) => (+net <= (limit || C.BANK_LIMIT) ? C.BANKS.company : C.BANKS.personal); // 50,000 or less: company account; above: Hafiz Ghulam Ahsan
 
+/* ---------- CV reading (Team tab): pull what we can from CV text; the user reviews every field ---------- */
+C.parseCv = function (text) {
+  const out = {}, raw = String(text || '').replace(/\r/g, '');
+  const lines = raw.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const ph = raw.match(/(?:\+?92|0)[\s-]?3\d{2}[\s-]?\d{7}/); if (ph) out.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?92/, '0');
+  const em = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/); if (em) out.email = em[0];
+  const cn = raw.match(/\b\d{5}-?\d{7}-?\d\b/); if (cn) out.cnic = cn[0].length === 13 ? cn[0].replace(/^(\d{5})(\d{7})(\d)$/, '$1-$2-$3') : cn[0];
+  const bad = /resume|curriculum|vitae|\bcv\b|contact|address|phone|mobile|email|objective|profile|page \d/i;
+  const nm = lines.slice(0, 8).find(l => /^[A-Za-z][A-Za-z.' -]{2,40}$/.test(l) && l.split(' ').length >= 2 && l.split(' ').length <= 5 && !bad.test(l));
+  if (nm) out.name = nm.replace(/\b([A-Za-z])([A-Za-z']*)/g, (m, a, b) => a.toUpperCase() + (m === m.toUpperCase() && m.length > 1 ? b.toLowerCase() : b));
+  const ad = lines.findIndex(l => /^(permanent |postal |current |home )?address\b/i.test(l));
+  if (ad >= 0) { let a = lines[ad].replace(/^[^:]*:?\s*/, ''); if (a.length < 8 && lines[ad + 1]) a = (a + ' ' + lines[ad + 1]).trim(); out.address = a.slice(0, 160); }
+  const sect = (re) => {
+    const i = lines.findIndex(l => re.test(l) && l.length < 45); if (i < 0) return '';
+    const stop = /^(education|academic|qualification|experience|employment|work history|professional|skills|references?|languages?|personal|interests|hobbies|projects|certif|contact|objective|summary|profile)/i;
+    const body = []; for (let j = i + 1; j < lines.length && body.length < 12; j++) { if (stop.test(lines[j]) && lines[j].length < 45) break; body.push(lines[j]); }
+    return body.join('; ').slice(0, 400);
+  };
+  const ed = sect(/^(education|academic|qualification)/i); if (ed) out.education = ed;
+  const ex = sect(/^(experience|employment|work history|professional (experience|background))/i); if (ex) out.experience = ex;
+  return out;
+};
 root.AMSAL = C;
 if (typeof module !== 'undefined') module.exports = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1157,13 +1179,13 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
+const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['team', 'Team'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 function render() {
   const app = $('#app'); if (!app) return;
   if (ui.tab === 'compare' && SSRS.length < 2) ui.tab = 'ssr';
   if (ui.tab === 'panel' && !SSRS.length) ui.tab = 'ssr'; // Home is active only when at least one SSR is added
-  const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, backup: viewBackup, settings: viewSettings };
+  const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, team: viewTeam, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   app.innerHTML = `<header><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><div class="mut">SSR check, bonus, vouchers, price lists and orders in one place. Works offline.</div></div></div>
@@ -2025,6 +2047,57 @@ function viewDists() {
 ACT.d_add = async () => { const d = await newDistModal({ name: '', address: '', phone: '' }); if (d) { saveAll(); render(); toast('Distributor added'); } };
 ACT.d_del = el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (confirm('Remove ' + d.name + ' from the list? (Saved SSRs for it stay.)')) { DB.dists = DB.dists.filter(x => x.id !== d.id); saveAll(); render(); toast('Distributor removed'); } };
 
+/* ---- Team: enroll staff, keep the CV, fill the form from the CV (#4) ---- */
+const ROLES = ['SM', 'ASM', 'FM', 'SPO', 'Office'];
+const TM_FIELDS = [['name', 'Full name'], ['phone', 'Phone'], ['email', 'Email'], ['role', 'Role'], ['zone', 'Zone'], ['join', 'Join date', 'date'], ['designation', 'Designation'], ['salaryPct', 'Salary %', 'number'], ['incentive', 'Incentive note'], ['address', 'Address'], ['education', 'Education'], ['experience', 'Experience'], ['cnic', 'CNIC (stays on this device)']];
+const cvdb = () => new Promise((res, rej) => { const r = indexedDB.open('amsal_desk_cv', 1); r.onupgradeneeded = () => r.result.createObjectStore('cv', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const cvPut = async (id, name, type, buf) => { const d = await cvdb(); return new Promise((res, rej) => { const t = d.transaction('cv', 'readwrite'); t.objectStore('cv').put({ id, name, type, buf }); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
+const cvGet = async id => { const d = await cvdb(); return new Promise((res, rej) => { const q = d.transaction('cv').objectStore('cv').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+const tmEmpty = () => ({ id: '', name: '', phone: '', email: '', role: 'SPO', zone: 'Bahawalpur', join: '', designation: '', salaryPct: '', incentive: '', address: '', education: '', experience: '', cnic: '', cvName: '', cvSent: false });
+function viewTeam() {
+  DB.team = DB.team || []; const t = ui.tm || (ui.tm = tmEmpty()), cv = ui.tmCv;
+  const inp = ([k, lab, ty]) => k === 'role' ? `<label>${lab}<select data-chg="tm" data-k="role">${ROLES.map(r => `<option ${t.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`
+    : (k === 'education' || k === 'experience' || k === 'address') ? `<label class="wide">${lab}<textarea rows="2" data-chg="tm" data-k="${k}">${esc(t[k] || '')}</textarea></label>`
+    : `<label>${lab}<input type="${ty || 'text'}" value="${esc(t[k] || '')}" data-chg="tm" data-k="${k}"></label>`;
+  const rows = DB.team.map(m => `<tr><td><b>${esc(m.name)}</b><div class="mut">${esc(m.designation || '')}</div></td><td>${esc(m.role)}</td><td>${esc(m.zone || '')}</td><td>${esc(m.phone || '')}</td><td>${esc(m.join || '')}</td>
+    <td>${m.cvName ? `<button data-act="tm_cv" data-id="${m.id}">Open CV</button> <span class="tag ${m.cvSent ? 'ok' : 'bad'}">${m.cvSent ? 'in DATAMAN' : 'not sent'}</span>` : '<span class="tag mut">no CV</span>'}</td>
+    <td class="acts"><button data-act="tm_edit" data-id="${m.id}">Edit</button><button class="x" data-act="tm_del" data-id="${m.id}">&times;</button></td></tr>`).join('');
+  return `<div class="cfg"><b>${DB.team.length}</b> enrolled. A CV is sent to the private DATAMAN repo. The CNIC number stays on this device and is never uploaded.</div>
+  <table class="t"><thead><tr><th>Name</th><th>Role</th><th>Zone</th><th>Phone</th><th>Joined</th><th>CV</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="mut">No one enrolled yet.</td></tr>'}</tbody></table>
+  <div class="card pn"><h4>${t.id ? 'Edit ' + esc(t.name) : 'Enroll a team member'}</h4>
+  <div class="cfg"><label class="btn" style="cursor:pointer">Pick CV (PDF fills the form; any file is kept)<input type="file" id="cvpick" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" hidden></label> ${cv ? `<span class="tag ok">${esc(cv.name)}</span>` : t.cvName ? `<span class="tag mut">${esc(t.cvName)}</span>` : ''}</div>
+  <div class="efrow" style="flex-wrap:wrap">${TM_FIELDS.map(inp).join('')}</div>
+  <div class="cfg"><button class="pri" data-act="tm_save">Save</button><button data-act="tm_new">Clear form</button></div></div>`;
+}
+CHG.tm = el => { const t = ui.tm || (ui.tm = tmEmpty()); t[el.dataset.k] = el.value; };
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'cvpick') return; const f = e.target.files[0]; if (!f) return; const t = ui.tm || (ui.tm = tmEmpty());
+  ui.tmCv = { name: f.name, type: f.type, buf: await f.arrayBuffer() }; let got = [];
+  if (/pdf$/i.test(f.name)) { try { const pdfjs = await getPdfjs(), lines = await C.readLines(pdfjs, ui.tmCv.buf.slice(0)), r = C.parseCv(lines.map(l => l.text).join('\n'));
+      Object.keys(r).forEach(k => { if (!String(t[k] || '').trim()) { t[k] = r[k]; got.push(k); } }); } catch (err) { toast('CV kept, but I could not read text from it (' + err.message + ')', true); } }
+  render(); toast(got.length ? 'Filled from the CV: ' + got.join(', ') + '. Check each field, then Save.' : 'CV attached. Nothing could be read from it; type the details.');
+});
+ACT.tm_new = () => { ui.tm = tmEmpty(); ui.tmCv = null; render(); };
+ACT.tm_edit = el => { ui.tm = Object.assign(tmEmpty(), clone((DB.team || []).find(m => m.id === el.dataset.id))); ui.tmCv = null; render(); window.scrollTo(0, document.body.scrollHeight); };
+ACT.tm_del = el => { const m = (DB.team || []).find(x => x.id === el.dataset.id); if (m && confirm('Remove ' + m.name + ' from the team list? (A CV already sent to DATAMAN stays there.)')) { DB.team = DB.team.filter(x => x.id !== m.id); saveAll(); render(); toast('Removed ' + m.name); } };
+ACT.tm_cv = async el => { const r = await cvGet(el.dataset.id); if (!r) { toast('The CV file is not on this device (it may be in DATAMAN cv/ folder).', true); return false; } const u = URL.createObjectURL(new Blob([r.buf], { type: r.type || 'application/octet-stream' })); window.open(u, '_blank'); };
+ACT.tm_save = async () => {
+  const t = ui.tm || tmEmpty(); if (!String(t.name).trim()) { toast('Enter the name first.', true); return false; }
+  DB.team = DB.team || []; const isNew = !t.id; if (isNew) t.id = 'tm' + Date.now().toString(36);
+  t.salaryPct = t.salaryPct === '' ? '' : Number(t.salaryPct) || 0;
+  let msg = (isNew ? 'Enrolled ' : 'Updated ') + t.name + '.';
+  if (ui.tmCv) { t.cvName = ui.tmCv.name; t.cvSent = false;
+    try { await cvPut(t.id, ui.tmCv.name, ui.tmCv.type, ui.tmCv.buf); } catch (e) { msg += ' CV not kept on this device (' + e.message + ').'; }
+    if (DM.get(DM.KT)) { try { const ext = (ui.tmCv.name.match(/\.[A-Za-z0-9]+$/) || ['.bin'])[0].toLowerCase(), path = 'cv/' + t.id + '-' + t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + ext;
+        await DM.putB64(path, bufB64(ui.tmCv.buf), 'AMSAL Desk: CV of ' + t.name); t.cvPath = path; t.cvSent = true; msg += ' CV sent to DATAMAN.'; evLog('cv upload', true, path); }
+      catch (e) { msg += ' CV NOT sent to DATAMAN: ' + e.message + '.'; evLog('cv upload', false, e.message); } }
+    else msg += ' CV NOT sent to DATAMAN: paste your token on the Backup & sync tab, then edit and save again.'; }
+  const i = DB.team.findIndex(m => m.id === t.id); if (i >= 0) DB.team[i] = clone(t); else DB.team.push(clone(t));
+  saveAll(); ui.tm = tmEmpty(); ui.tmCv = null; render(); toast(msg, /NOT/.test(msg)); autoBackup('team change');
+  return false;
+};
+function bufB64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+
 /* ---- settings ---- */
 function viewSettings() {
   const s = DB.settings, dbv = viewDatabase(), f = (k, v, t = 'text') => `<input type="${t}" value="${esc(v)}" data-chg="set" data-k="${k}">`;
@@ -2275,15 +2348,16 @@ function deskPayload(why) {
     catch (e) { return { id: rec.id, error: String(e && e.message || e) }; } });
   return { app: 'amsal-desk', v: 2, at: new Date().toISOString(), device: DEVICE, why, dbStamp: DB.dbStamp || '', DB, SSRS, summary };
 }
-const deskJson = payload => JSON.stringify(payload, (k, v) => k === '_t' ? undefined : v);
+const deskJson = (payload, forUpload) => JSON.stringify(payload, (k, v) => k === '_t' || (forUpload && k === 'cnic') ? undefined : v); // the CNIC number never leaves this device
 DM.errText = st => st === 401 ? 'Token rejected (wrong, expired or removed)' : st === 403 ? 'Not allowed (token has no Contents permission, or too many requests)' : st === 404 ? 'Repo or file not found (is the token given access to DATAMAN?)' : 'GitHub error ' + st;
-DM.put = async (path, text, message) => { // write one file; GitHub refuses the write if the file changed since we read it, so we never overwrite blindly
+DM.put = (path, text, message) => DM.putB64(path, b64(text), message);
+DM.putB64 = async (path, content64, message) => { // write one file; GitHub refuses the write if the file changed since we read it, so we never overwrite blindly
   const url = 'https://api.github.com/repos/' + DM.repo + '/contents/' + path, hdr = { Authorization: 'Bearer ' + DM.get(DM.KT), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   for (let i = 0; i < 2; i++) {
     let sha;
     try { const g = await fetch(url + '?ref=' + DM.branch, { headers: hdr, cache: 'no-store' }); if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(DM.errText(g.status)); }
     catch (e) { throw (e instanceof TypeError ? new Error('No internet, or the connection was blocked') : e); }
-    let r; try { r = await fetch(url, { method: 'PUT', headers: hdr, body: JSON.stringify({ message, content: b64(text), branch: DM.branch, sha }) }); } catch (e) { throw new Error('No internet, or the connection was blocked'); }
+    let r; try { r = await fetch(url, { method: 'PUT', headers: hdr, body: JSON.stringify({ message, content: content64, branch: DM.branch, sha }) }); } catch (e) { throw new Error('No internet, or the connection was blocked'); }
     if (r.ok) return; if ((r.status === 409 || r.status === 422) && i === 0) continue; throw new Error(DM.errText(r.status));
   }
 };
@@ -2294,7 +2368,7 @@ async function backupNow(why, quiet) {
   if (!DM.get(DM.KT)) { if (!quiet) { bad = true; msg += ' NOT sent to DATAMAN: paste your token on the Backup & sync tab first.'; evLog('backup upload', false, 'no token saved on this device'); } }
   else if (!tooSoon) {
     const path = 'backups/desk-' + DEVICE + '.json';
-    try { await DM.put(path, json, 'AMSAL Desk backup (' + why + ')'); msg += ' Uploaded to DATAMAN.'; evLog('backup upload', true, path, quiet); }
+    try { await DM.put(path, deskJson(payload, true), 'AMSAL Desk backup (' + why + ')'); msg += ' Uploaded to DATAMAN.'; evLog('backup upload', true, path, quiet); }
     catch (e) { bad = true; msg += ' Upload to DATAMAN failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; evLog('backup upload', false, e.message); }
   }
   bkState = { at: payload.at, msg }; if (!quiet || bad) toast(msg, bad); if (ui.tab === 'settings' || ui.tab === 'backup') render();
