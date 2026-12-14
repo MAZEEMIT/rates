@@ -150,12 +150,28 @@ C.matchProduct = function (row, price, aliases) {
 };
 
 /* ---------- PDF reading ---------- */
+/* Older browsers (Chrome before 124, Safari) cannot loop over a ReadableStream with for-await,
+   which pdf.js getTextContent() does ("e is not async iterable"). Read the stream by hand instead. */
+C.pageText = async function (page) {
+  if (typeof page.streamTextContent !== 'function') return page.getTextContent();
+  const rd = page.streamTextContent({}).getReader();
+  const out = { items: [], styles: Object.create(null), lang: null };
+  for (;;) {
+    const r = await rd.read();
+    if (r.done) break;
+    if (out.lang == null) out.lang = r.value.lang;
+    Object.assign(out.styles, r.value.styles);
+    const its = r.value.items;
+    for (let i = 0; i < its.length; i++) out.items.push(its[i]);
+  }
+  return out;
+};
 C.readLines = async function (pdfjs, ab) {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(ab), useSystemFonts: true }).promise;
   const lines = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
-    const tc = await page.getTextContent();
+    const tc = await C.pageText(page);
     const its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({
       s: i.str.trim(), x: i.transform[4], y: (p - 1) * 10000 - i.transform[5], w: i.width, p }));
     its.sort((a, b) => a.y - b.y || a.x - b.x);
