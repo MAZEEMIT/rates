@@ -80,3 +80,21 @@ test('parseCv: name, phone, email, CNIC, address, education, experience', () => 
 });
 test('parseCv: empty or unreadable text gives an empty result, never throws', () => { assert.strictEqual(JSON.stringify(C.parseCv('')), '{}'); assert.strictEqual(JSON.stringify(C.parseCv(null)), '{}'); });
 test('parseCv: 03xx phone without country code is kept as is', () => assert.strictEqual(C.parseCv('Ali Raza\n0345-7654321').phone, '03457654321'));
+
+// ---- #16 DC vs INV: real December documents (lines read by Desk's PDF reader). Each pair has exactly one real difference.
+const dcinvRun = f => { const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8')); const dc = C.parseDC(L.dc), inv = C.parseInvoice(L.inv); return { dc, inv, r: C.dcInvCompare(dc, inv, { price: seed.price['2026-12'] }) }; };
+test('dc vs inv: Eman DC/12-26/29 reads 15 rows, 1,944 units, one expiry difference (Devaas D YC)', () => {
+  const { dc, inv, r } = dcinvRun('dcinv_eman_1226_29.json');
+  assert.strictEqual(dc.rows.length, 15); assert.strictEqual(inv.rows.length, 15); assert.strictEqual(r.dcQty, 1944); assert.strictEqual(inv.meta.invNo, '2,209');
+  assert.strictEqual(r.bad, 1); assert.strictEqual(r.warn, 0); assert.strictEqual(r.diffs.find(d => d.sev === 'bad').type, 'expiry'); assert.match(r.diffs.find(d => d.sev === 'bad').product, /Devaas/);
+});
+test('dc vs inv: Mrwa DC/12-26/32 reads 17 rows, 924 units, one expiry difference (Ligowel jar invoice Feb-26)', () => {
+  const { dc, inv, r } = dcinvRun('dcinv_mrwa_1226_32.json');
+  assert.strictEqual(dc.rows.length, 17); assert.strictEqual(inv.rows.length, 17); assert.strictEqual(r.dcQty, 924);
+  assert.strictEqual(r.bad, 1); const d = r.diffs.find(x => x.sev === 'bad'); assert.strictEqual(d.type, 'expiry'); assert.deepStrictEqual([d.dc, d.inv], ['Feb-28', 'Feb-26']);
+});
+test('dc vs inv: a changed rate, a missing row and a quantity change are all caught', () => {
+  const { dc, inv } = dcinvRun('dcinv_eman_1226_29.json'); inv.rows[0].rate += 5; inv.rows[1].qty += 1; inv.rows.splice(2, 1);
+  const t = C.dcInvCompare(dc, inv, { price: seed.price['2026-12'] }).diffs.map(d => d.type);
+  ['rate', 'qty', 'missing_on_inv'].forEach(k => assert.ok(t.includes(k), k));
+});

@@ -1,7 +1,7 @@
 // A.M.S.A.L shared data: price lists, bonus schemes, distributors. Edit here once; every page reads it.
 // price rows: [name, pack, MRP, DP, changedFlag, composition]; bonus rows: [name, pack, TP, N, M, afterBonus, changedFlag]
 window.AMSAL_DATA={
-updated:"2026-12-15",
+updated:"2026-12-16",
 months:{
 "2026-12":{label:"December 2026",
 EL:[
@@ -413,7 +413,7 @@ regions:[
 distributors:[
  {
   "code": "BWP-01",
-  "name": "MARWA ENTERPRISES",
+  "name": "MRWA ENTERPRISES",
   "city": "BAHAWALPUR",
   "area": "Bahawalpur",
   "mgr": "",
@@ -433,7 +433,7 @@ distributors:[
  },
  {
   "code": "KPR-01",
-  "name": "EMAAN MEDICINE & SURGICAL",
+  "name": "EMAN MEDICINE & SURGICAL",
   "city": "KHANPUR",
   "area": "Khanpur",
   "mgr": "",
