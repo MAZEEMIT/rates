@@ -1,7 +1,7 @@
 // A.M.S.A.L shared data: price lists, bonus schemes, distributors. Edit here once; every page reads it.
 // price rows: [name, pack, MRP, DP, changedFlag, composition]; bonus rows: [name, pack, TP, N, M, afterBonus, changedFlag]
 window.AMSAL_DATA={
-updated:"2026-12-11",
+updated:"2026-12-15",
 months:{
 "2026-12":{label:"December 2026",
 EL:[
@@ -158,7 +158,8 @@ BS:[
 ["SOGEL MOUTH GEL","20 mg",95,11,1,87,0],
 ["KALIFER-D SYP","120 ml",105,10,1,95,0],
 ["FLAVITINE SYP","120 ml",110,10,1,100,1],
-["FERISIAH TOOTSIAH SYP","120 ml",110,10,1,100,1]
+["FERISIAH TOOTSIAH SYP","120 ml",110,10,1,100,1],
+["NET MOSQUITO REPELLENT CREAM","1's",200,11,1,183,1]
 ],
 },
 "2026-11":{label:"November 2026",

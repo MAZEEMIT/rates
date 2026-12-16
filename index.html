@@ -6,18 +6,18 @@
 <style>
 :root{
   --bg:#f6f8fa; --surface:#ffffff; --fg:#14202b; --muted:#5b6b79; --line:#dbe3ea;
-  --accent:#0a7fb8; --head:#00AFEF; --head-fg:#ffffff; --hl:#fff3a3; --hl-fg:#4a3b00;
+  --accent:#0a7fb8; --head:#00AFEF; --head-fg:#ffffff; --hl:#ffb347; --hl-fg:#3d2200;
   --na:#97a4af; --good:#15803d; --new:#dcfce7; --new-fg:#14532d;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1820; --surface:#16222c; --fg:#e6edf3; --muted:#93a3b1; --line:#27384a;
-  --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#5c4f10; --hl-fg:#ffe98a;
+  --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#8a5200; --hl-fg:#ffe0b0;
   --na:#6b7c8a; --good:#4ade80; --new:#14532d; --new-fg:#bbf7d0; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f1820; --surface:#16222c; --fg:#e6edf3; --muted:#93a3b1; --line:#27384a;
-  --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#5c4f10; --hl-fg:#ffe98a;
+  --accent:#4fc3f7; --head:#0b6d99; --head-fg:#ffffff; --hl:#8a5200; --hl-fg:#ffe0b0;
   --na:#6b7c8a; --good:#4ade80; --new:#14532d; --new-fg:#bbf7d0; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;
@@ -110,7 +110,7 @@ section+section{margin-top:18px}
 .prsel{width:auto;flex:0 0 auto;font-weight:600;color:#fff;background:var(--accent);border-color:var(--accent);cursor:pointer}
 .prsel option{color:var(--fg);background:var(--surface)}
 @media print{
-  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#333;--line:#999;--head:#00AFEF;--head-fg:#fff;--hl:#fff3a3;--hl-fg:#000;--pf:10.5px;--cf:8.5px;--pv:3.5px}
+  :root{--bg:#fff;--surface:#fff;--fg:#000;--muted:#333;--line:#999;--head:#00AFEF;--head-fg:#fff;--hl:#ffb347;--hl-fg:#000;--pf:10.5px;--cf:8.5px;--pv:3.5px}
   body{padding:0;font-size:var(--pf);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body::before,header .bar,.legend,#pnote,.noprint{display:none!important}
   header{position:static;border:0;padding:0}
@@ -156,6 +156,17 @@ section+section{margin-top:18px}
 }
 .mon{display:inline-flex;margin:0}.mon select{font:inherit;font-weight:600;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);width:auto}.mon .sr{position:absolute;left:-9999px}
 @media print{.mon{display:none!important}}
+.edbar{margin:10px 0;padding:8px 10px;border:1px dashed var(--accent);border-radius:8px;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input.ed{width:84px;padding:5px 6px;font:inherit;text-align:right;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--fg)}
+input.ed.xs{width:46px}
+tr.mk-o td{background:#ffb347;color:#3d2200}tr.mk-y td{background:#f4ff3a;color:#222}tr.mk-r td{background:#ff4d4d;color:#fff}tr.mk-g td{background:#39ff14;color:#062a00}tr.mk-b td{background:#5cd6ff;color:#00263a}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid #0004}
+.edb select{font:inherit;font-size:12px;margin-left:6px}
+.edbar button.mini.x{float:none}
+.edb{margin-top:4px;font-size:12px;color:var(--muted)}
+button.mini{font:inherit;font-size:12px;font-weight:600;padding:3px 8px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:5px;cursor:pointer}
+button.mini.x{border-color:#b3261e;color:#b3261e;float:right}
+@media print{.edbar,#ed,.edb,button.mini{display:none!important}}
 .disc{display:inline-block;background:#b00020;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:1px 5px;margin-left:4px;vertical-align:middle}tr.dcr td{color:#7a8590}
 </style></head><body><style>.amnav{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:#0b3d52;padding:6px 10px;font:600 13px Segoe UI,Arial,sans-serif}.amnav b{color:#fff;margin-right:10px}.amnav a,.amnav span{color:#cfe6ef;text-decoration:none;padding:5px 10px;border-radius:5px}.amnav a:hover{background:#14607f}.amnav a.on{background:#fff;color:#0b3d52}.amnav span{opacity:.5}@media print{.amnav{display:none!important}}</style><nav class="amnav"><b>A.M.S.A.L</b><a href="index.html" class="on">Price list & bonus scheme</a><a href="order.html">Gen Order</a><a href="bonus.html">Claim calculator (login)</a><a href="desk.html">SSR &amp; Vouchers (Desk)</a></nav>
 <div class="wrap">
@@ -174,6 +185,7 @@ section+section{margin-top:18px}
       <button role="tab" id="t-bo" aria-selected="false">Bonus scheme</button>
     </div>
     <input id="q" type="search" placeholder="Search product or ingredient" aria-label="Search product or ingredient">
+    <button type="button" class="tool alt" id="ed" aria-pressed="false">Edit rates</button>
     <div class="pdd" id="pdd"><button type="button" class="tool prsel" aria-haspopup="true" aria-expanded="false">Print price list ▾</button>
       <div class="pmenu" hidden>
         <label><input type="checkbox" data-g="el"> Elegant</label>
@@ -184,6 +196,7 @@ section+section{margin-top:18px}
       </div></div>
   </div>
   <p class="note" id="pnote" hidden></p>
+  <div class="edbar" id="edbar" hidden></div>
 </header>
 <div class="legend" id="legend"></div>
 <main id="main"></main>
@@ -194,6 +207,29 @@ section+section{margin-top:18px}
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 // price rows: [name, pack, MRP, DP(TP), changedFlag, composition]
 var AD=window.AMSAL_DATA, MD=AD.months, MKEYS=Object.keys(MD).sort().reverse(), CUR=MKEYS[0], PREV=MKEYS[1];
+// ---- Edit mode (this device only): edits are kept as small changes on top of the shared data, so a new data.js still flows in.
+var BASE=JSON.parse(JSON.stringify(MD)), EKEY="amsal_pub_edits_v1", EDITS={}, editing=false;
+try{EDITS=JSON.parse(localStorage.getItem(EKEY))||{}}catch(e){EDITS={}}
+function saveEdits(){try{localStorage.setItem(EKEY,JSON.stringify(EDITS))}catch(e){}}
+var MK={o:['Orange','rate or bonus changed','#ffb347'],y:['Neon yellow','product highlighted','#f4ff3a'],r:['Red','discontinued product','#ff4d4d'],g:['Neon green','new product','#39ff14'],b:['Blue','special offer or stock clearance','#5cd6ff']};
+var PARR=["EL","EXM","SF","SA"], BOF={EL:"BE",EXM:"BX",SF:"BS",SA:"BS"}, T="\t";
+function afterB(tp,n,m){return Math.round(tp*n/(n+m))}
+function applyEdits(){
+  MD=JSON.parse(JSON.stringify(BASE));
+  Object.keys(EDITS).forEach(function(mk){var d=MD[mk],e=EDITS[mk]; if(!d)return;
+    Object.keys(e.price||{}).forEach(function(k){var a=k.split(T),v=e.price[k];
+      (d[a[0]]||[]).forEach(function(r){ if(r[0]===a[1]&&r[1]===a[2]){var b=r[3]; r[2]=v.mrp; r[3]=v.dp; if(v.dp!==b)r[4]=1;} }) });
+    Object.keys(e.mark||{}).forEach(function(k){var a=k.split(T),v=e.mark[k];
+      (d[a[0]]||[]).forEach(function(r){ if(r[0]===a[1]&&r[1]===a[2])r[7]=v||0 }) });
+    Object.keys(e.bonus||{}).forEach(function(k){var a=k.split(T),v=e.bonus[k],rows=d[a[0]]; if(!rows)return;
+      var i=-1; rows.forEach(function(r,j){ if(r[0]===a[1]&&r[1]===a[2])i=j; });
+      if(v.del){ if(i>-1)rows.splice(i,1); return; }
+      var row=[a[1],a[2],v.tp,v.n,v.m,afterB(v.tp,v.n,v.m),1];
+      if(i>-1){row[7]=rows[i][7]||0;rows[i]=row} else rows.push(row);
+      var mv=(e.mark||{})[a[0]+T+a[1]+T+a[2]]; if(mv)row[7]=mv; });
+  });
+}
+applyEdits();
 var EL=MD[CUR].EL,EXM=MD[CUR].EXM,SF=MD[CUR].SF,SA=MD[CUR].SA,BE=MD[CUR].BE,BX=MD[CUR].BX,BS=MD[CUR].BS;
 var month=CUR, MNAME=MD[CUR].label;
 
@@ -203,7 +239,8 @@ function fmt(v){return v==null?'<span class="na">—</span>':(Math.round(v*100)/
 
 var tab="el", query="", printing=false, psel=[], pkind="p", PDATE="", BMONTH=bm(CUR);
 function bm(k){return MD[k].label.toUpperCase().replace(" ","-")}
-function setMonth(m){month=m;var d=MD[m];EL=d.EL;EXM=d.EXM;SF=d.SF;SA=d.SA;BE=d.BE;BX=d.BX;BS=d.BS;MNAME=d.label;BMONTH=bm(m);
+function point(m){var d=MD[m];EL=d.EL;EXM=d.EXM;SF=d.SF;SA=d.SA;BE=d.BE;BX=d.BX;BS=d.BS;MNAME=d.label;BMONTH=bm(m)}
+function setMonth(m){month=m;point(m);
   $("h1").textContent=MNAME+" Price Lists and Bonus Scheme"; document.title=MNAME+" Price Lists and Bonus Scheme"; render()}
 function match(r){return !query||r[0].toLowerCase().indexOf(query)>-1||(typeof r[5]==="string"&&r[5].toLowerCase().indexOf(query)>-1)}
 function rsf(v){return v==null?'<span class="na">—</span>':'Rs. '+fmt(v)}
@@ -220,8 +257,12 @@ function priceTable(g,rows,showTitle){
   if(!f.length)return "";
   f.forEach(function(r){
     var c=(typeof r[5]==="string")?esc(r[5]):'<span class="na">pending</span>';
-    h+='<tr'+(r[6]?' class="dcr"':'')+'><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+(r[6]?' <span class="disc">DISCONTINUED</span>':"")+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n rs">'+rsf(r[2])+
-       '</td><td class="n rs'+(r[4]?' hl':'')+'">'+rsf(r[3])+'</td></tr>';
+    var ri=rows.indexOf(r), ie=editing&&!printing, an=PARR.filter(function(n){return MD[month][n]===rows})[0];
+    var mrpC=ie?'<input class="ed" inputmode="decimal" data-k="p" data-a="'+an+'" data-i="'+ri+'" data-f="mrp" value="'+(r[2]==null?'':r[2])+'" aria-label="MRP">':rsf(r[2]);
+    var dpC=ie?'<input class="ed" inputmode="decimal" data-k="p" data-a="'+an+'" data-i="'+ri+'" data-f="dp" value="'+(r[3]==null?'':r[3])+'" aria-label="DP">':rsf(r[3]);
+    var bx=ie?bonusInfo(an,r)+markCtl(an,ri,r[7]):"";
+    h+='<tr class="'+(r[6]?'dcr ':'')+(r[7]?'mk-'+r[7]:'')+'"><td class="sr">'+(ri+1)+'</td><td class="name">'+esc(r[0])+(r[6]?' <span class="disc">DISCONTINUED</span>':"")+bx+'</td><td>'+esc(r[1])+'</td><td class="cp">'+c+'</td><td class="n rs">'+mrpC+
+       '</td><td class="n rs'+(r[4]?' hl':'')+'">'+dpC+'</td></tr>';
   });
   return '<section>'+(showTitle?h2(g,false):'')+'<div class="scroll"><table class="pl"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Composition</th><th class="n">MRP</th><th class="n">DP (TP)</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
 }
@@ -233,8 +274,9 @@ function bonusList(g,rows){
   var f=rows.filter(match), h="";
   if(!f.length)return "";
   f.forEach(function(r){
-    var hl=r[6]?' hl':'';
-    h+='<tr><td class="sr">'+(rows.indexOf(r)+1)+'</td><td class="name">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="n rs">Rs. '+fmt(r[2])+'</td><td class="n'+hl+'">'+r[3]+' + '+r[4]+'</td><td class="n rs after'+hl+'">Rs. '+fmt(r[5])+'</td></tr>';
+    var hl=r[6]?' hl':'', ri=rows.indexOf(r), ie=editing&&!printing, ba=BOF[g==="el"?"EL":g==="ex"?"EXM":"SF"];
+    var ia=function(f,v,c){return '<input class="ed'+(c||"")+'" inputmode="decimal" data-k="b" data-a="'+ba+'" data-i="'+ri+'" data-f="'+f+'" value="'+v+'" aria-label="'+f+'">'};
+    h+='<tr class="'+(r[7]?'mk-'+r[7]:'')+'"><td class="sr">'+(ri+1)+'</td><td class="name">'+esc(r[0])+(ie?markCtl(ba,ri,r[7])+'<button type="button" class="mini x" data-db="'+ba+':'+ri+'" title="Remove this bonus line">&times;</button>':'')+'</td><td>'+esc(r[1])+'</td><td class="n rs">'+(ie?ia("tp",r[2]):'Rs. '+fmt(r[2]))+'</td><td class="n'+hl+'">'+(ie?ia("n",r[3]," xs")+' + '+ia("m",r[4]," xs"):r[3]+' + '+r[4])+'</td><td class="n rs after'+hl+'">Rs. '+fmt(r[5])+'</td></tr>';
   });
   return '<section>'+h2(g,true)+'<div class="scroll"><table class="bl"><colgroup><col class="b1"><col class="b2"><col class="b3"><col class="b4"><col class="b5"><col class="b6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
 }
@@ -250,13 +292,13 @@ function render(){
   if(printing){ m.innerHTML=groupsHtml(psel,pkind); return; }
   if(tab==="bo"){
     setBrand("el");
-    lg.innerHTML='<span><span class="chip">Yellow</span> changed this month</span><span>Bonus slabs below 10+1 are special bonuses for stock clearance</span><span>After bonus is a rough guide only</span>';
-    m.innerHTML=groupsHtml(ORDER,"b")+bonusNote("sn"); return;
+    lg.innerHTML='<span>Bonus slabs below 10+1 are special bonuses for stock clearance</span><span>After bonus is a rough guide only</span>';
+    lg.innerHTML+=keyHtml(editing); m.innerHTML=groupsHtml(ORDER,"b")+bonusNote("sn"); return;
   }
   setBrand(tab==="sv"?"sv":"el");
-  lg.innerHTML=tab==="el"?'<span><span class="chip">Yellow</span> rate changed this month</span><span><span class="na">—</span> not available yet</span><span>DP is commonly called TP</span>'
-    :'<span><span class="chip">Yellow</span> rate changed this month</span><span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span>DP is commonly called TP</span>';
-  m.innerHTML=groupsHtml([tab],"p");
+  lg.innerHTML=tab==="el"?'<span><span class="na">—</span> not available yet</span><span>DP is commonly called TP</span>'
+    :'<span>Empty rate means not available yet. Empty MRP only means MRP not known.</span><span>DP is commonly called TP</span>';
+  lg.innerHTML+=keyHtml(editing); m.innerHTML=groupsHtml([tab],"p");
 }
 function syncPrintBtn(){var b=$("pdd").querySelector(".prsel"); b.firstChild.nodeValue=(tab==="bo"?"Print bonus scheme":"Print price list")+" \u25be";}
 function setTab(t){
@@ -307,6 +349,97 @@ $("t-bo").onclick=function(){setTab("bo")};
 $("mon").innerHTML=MKEYS.map(function(k,i){return '<option value="'+k+'">'+MD[k].label+(i===0?" (current)":i===1?" (previous rates)":"")+"</option>"}).join("");
 $("mon").addEventListener("change",function(e){setMonth(e.target.value)});
 $("q").addEventListener("input",function(e){query=e.target.value.trim().toLowerCase();render()});
+// ---- Edit mode: helpers and events
+function parseNum(v){v=String(v).replace(/,/g,"").trim(); if(v===""||v==="-")return null; var n=parseFloat(v); return isNaN(n)?undefined:n}
+function edM(mk){var E=EDITS[mk]=EDITS[mk]||{}; E.price=E.price||{}; E.bonus=E.bonus||{}; E.mark=E.mark||{}; return E}
+function baseRow(mk,a,r){return (BASE[mk][a]||[]).filter(function(x){return x[0]===r[0]&&x[1]===r[1]})[0]}
+function tk(s){return String(s).toUpperCase().replace(/[^A-Z0-9]+/g," ").split(" ").filter(function(t){return t.length>1&&!/\d/.test(t)&&t!=="ML"&&t!=="MG"}).map(function(t){return t==="SYRUP"?"SYP":(t.length>3&&t.slice(-1)==="S"?t.slice(0,-1):t)})}
+function sub(x,y){return x.every(function(t){return y.indexOf(t)>-1})}
+function pk2(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function bonusMatch(an,r){var rows=MD[month][BOF[an]]||[],P=tk(r[0]),hit=null,hitPack=null;
+  rows.forEach(function(b,i){var B=tk(b[0]); if(!B.length||B[0]!==P[0])return;
+    var same=pk2(b[1])&&pk2(b[1])===pk2(r[1]);
+    if(sub(B,P)||(sub(P,B)&&(P.length>=2||same))||same){ if(hit==null)hit=i; if(same&&hitPack==null)hitPack=i }});
+  var k=hitPack!=null?hitPack:hit; return k==null?null:rows[k]}
+function markCtl(a,i,v){var o=Object.keys(MK).map(function(k){return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+MK[k][0]+' - '+MK[k][1]+'</option>'}).join("");
+  return '<div class="edb"><label><input type="checkbox" data-mk="'+a+':'+i+'"'+(v?' checked':'')+'> Highlight</label>'+(v?'<select data-mkc="'+a+':'+i+'" aria-label="Highlight colour">'+o+'</select>':'')+'</div>'}
+function keyHtml(all){var used={};var m=MD[month];PARR.concat(["BE","BX","BS"]).forEach(function(n){(m[n]||[]).forEach(function(r){if(r[7])used[r[7]]=1;if(r[4]&&PARR.indexOf(n)>-1)used.o=1;if(r[6]&&PARR.indexOf(n)<0)used.o=1})});
+  return Object.keys(MK).filter(function(k){return all||used[k]}).map(function(k){return '<span><span class="sw" style="background:'+MK[k][2]+'"></span>'+MK[k][0]+': '+MK[k][1]+'</span>'}).join("")}
+function bonusInfo(an,r){var b=bonusMatch(an,r);
+  return '<div class="edb">'+(b?'Bonus '+b[3]+' + '+b[4]+' (TP '+fmt(b[2])+')':'<button type="button" class="mini" data-ab="'+an+':'+MD[month][an].indexOf(r)+'">+ Bonus</button>')+'</div>'}
+function editCount(mk){var E=EDITS[mk]||{};return Object.keys(E.price||{}).length+Object.keys(E.bonus||{}).length+Object.keys(E.mark||{}).length}
+function say(t){var n=$("pnote"); n.hidden=false; n.textContent=t; clearTimeout(say.t); say.t=setTimeout(function(){n.hidden=true},6000)}
+function updEdbar(){
+  var b=$("edbar"),n=editCount(month);
+  if(!editing&&!n){b.hidden=true;return}
+  var s=editing?'<span><b>Editing.</b> Type new rates in the boxes, or tap + Bonus on a product. Saved on this device only and used when you print.</span>':'<span>This month has <b>'+n+'</b> of your own edits on this device.</span>';
+  if(n)s+='<button type="button" class="mini" id="ed-copy">Copy my changes</button><button type="button" class="mini x" id="ed-reset">Reset my edits</button>';
+  if(editing&&tab==="bo")s+='<button type="button" class="mini" id="ed-add">+ Add bonus line</button>';
+  b.innerHTML=s; b.hidden=false}
+function redo(mk){saveEdits(); applyEdits(); point(mk)}
+function addBonus(an,i){
+  var r=MD[month][an][i], s=prompt('Bonus for '+r[0]+' '+r[1]+'\nWrite it like 11+1',''); if(s===null)return;
+  var m=/(\d+)\s*\+\s*(\d+)/.exec(s); if(!m||!+m[1]||!+m[2]){alert('Write it like 11+1');return}
+  var tp=r[3]; if(tp==null){tp=parseNum(prompt('TP for '+r[0]+' (the price list has no DP)','')||''); if(!(tp>0))return}
+  edM(month).bonus[BOF[an]+T+r[0]+T+r[1]]={tp:tp,n:+m[1],m:+m[2]}; redo(month); render()}
+function addBonusFind(){
+  var q=prompt('Product to add a bonus for (type part of the name)',''); if(!q)return;
+  var ws=q.toUpperCase().split(/\s+/).filter(Boolean), c=[];
+  PARR.forEach(function(an){MD[month][an].forEach(function(r,i){var nm=(r[0]+" "+r[1]).toUpperCase(); if(ws.every(function(w){return nm.indexOf(w)>-1}))c.push([an,i])})});
+  if(!c.length){alert('No product found');return}
+  var pick=0;
+  if(c.length>1){var lst=c.slice(0,9).map(function(x,j){var r=MD[month][x[0]][x[1]];return (j+1)+") "+r[0]+" "+r[1]}).join("\n");
+    pick=(parseInt(prompt('Which one? Type the number\n'+lst,'1'),10)||0)-1; if(pick<0||pick>=Math.min(c.length,9))return}
+  addBonus(c[pick][0],c[pick][1])}
+function changeLines(mk){
+  var E=EDITS[mk]||{}, out=[];
+  Object.keys(E.price||{}).forEach(function(k){var a=k.split(T),v=E.price[k],b=baseRow(mk,a[0],[a[1],a[2]])||[],p=[];
+    if(v.dp==null&&b[3]!=null){out.push(a[1]+" "+a[2]+" = -");return}
+    if(v.mrp!=null&&v.mrp!==b[2])p.push("MRP "+v.mrp); if(v.dp!=null&&v.dp!==b[3])p.push("DP "+v.dp);
+    if(p.length)out.push(a[1]+" "+a[2]+" = "+p.join(" "))});
+  Object.keys(E.mark||{}).forEach(function(k){var a=k.split(T),v=E.mark[k]; out.push("MARK "+a[1]+" "+a[2]+" = "+(v?MK[v][0]:"none"))});
+  Object.keys(E.bonus||{}).forEach(function(k){var a=k.split(T),v=E.bonus[k];
+    out.push(v.del?"REMOVE bonus "+a[1]+" "+a[2]:"bonus "+a[1]+" "+a[2]+" = "+v.n+"+"+v.m+" TP "+v.tp)});
+  return out}
+$("main").addEventListener("change",function(e){
+  var t=e.target; if(!t.classList||!t.classList.contains("ed"))return;
+  var mk=month,a=t.dataset.a,i=+t.dataset.i,f=t.dataset.f,r=MD[mk][a][i],v=parseNum(t.value),E=edM(mk),key=a+T+r[0]+T+r[1],b=baseRow(mk,a,r);
+  var back=function(){t.value=f==="mrp"?(r[2]==null?"":r[2]):f==="dp"?(r[3]==null?"":r[3]):f==="tp"?r[2]:f==="n"?r[3]:r[4]};
+  if(v===undefined){back();say("That is not a number.");return}
+  if(t.dataset.k==="p"){
+    var mrp=f==="mrp"?v:r[2], dp=f==="dp"?v:r[3];
+    if(b&&b[2]===mrp&&b[3]===dp)delete E.price[key]; else E.price[key]={mrp:mrp,dp:dp};
+    var bm0=f==="dp"&&v!=null?bonusMatch(a,r):null;
+    if(bm0&&bm0[2]!==v&&confirm("DP of "+r[0]+" is now "+v+". The bonus line "+bm0[0]+" still has TP "+bm0[2]+". Change its TP to "+v+" too?")){
+      var bb=BOF[a],bk=bb+T+bm0[0]+T+bm0[1],bbase=baseRow(mk,bb,bm0); E.bonus[bk]={tp:v,n:bm0[3],m:bm0[4]};
+      if(bbase&&bbase[2]===v&&bbase[3]===bm0[3]&&bbase[4]===bm0[4])delete E.bonus[bk]}
+  } else {
+    var tp=f==="tp"?v:r[2], n=f==="n"?v:r[3], m=f==="m"?v:r[4];
+    if(!(tp>0)||!(n>0)||!(m>0)){back();say("TP, N and M must be above zero.");return}
+    if(b&&b[2]===tp&&b[3]===n&&b[4]===m)delete E.bonus[key]; else E.bonus[key]={tp:tp,n:n,m:m}}
+  redo(mk); var nr=MD[mk][a][i], tr=t.closest("tr");
+  if(t.dataset.k==="p"){var dt=tr.querySelector('input[data-f="dp"]').closest("td"); dt.classList.toggle("hl",!!nr[4])}
+  else{var af=tr.querySelector(".after"); af.textContent="Rs. "+fmt(nr[5]); af.classList.toggle("hl",!!nr[6]); tr.querySelector('input[data-f="n"]').closest("td").classList.toggle("hl",!!nr[6])}
+  updEdbar()});
+document.addEventListener("change",function(e){
+  var t=e.target, x=t.dataset&&(t.dataset.mk||t.dataset.mkc); if(!x)return;
+  var q=x.split(":"),r=MD[month][q[0]][+q[1]],key=q[0]+T+r[0]+T+r[1],E=edM(month),v=t.dataset.mk?(t.checked?(r[7]||"y"):""):t.value,b=baseRow(month,q[0],r);
+  if((b&&(b[7]||"")===v)||(!b&&!v))delete E.mark[key]; else E.mark[key]=v;
+  redo(month); render()});
+document.addEventListener("click",function(e){
+  var t=e.target; if(!t.closest)return; var x;
+  if((x=t.closest("[data-ab]"))){var p=x.dataset.ab.split(":");addBonus(p[0],+p[1]);return}
+  if((x=t.closest("[data-db]"))){var q=x.dataset.db.split(":"),rows=MD[month][q[0]],r=rows[+q[1]];
+    if(confirm("Remove the bonus line for "+r[0]+" "+r[1]+"?")){var E=edM(month),key=q[0]+T+r[0]+T+r[1];
+      if(baseRow(month,q[0],r))E.bonus[key]={del:1}; else delete E.bonus[key]; redo(month); render()} return}
+  if(t.id==="ed-add"){addBonusFind();return}
+  if(t.id==="ed-copy"){var L=changeLines(month).join("\n"); if(!L)return;
+    var done=function(){say("Copied "+L.split("\n").length+" lines for "+MNAME+". Paste them in Desk > Price list & bonus > Apply changes, or send them to Claude.")};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(L).then(done,function(){window.prompt("Copy these lines:",L)}); else window.prompt("Copy these lines:",L); return}
+  if(t.id==="ed-reset"){if(confirm("Remove all your own edits for "+MNAME+" on this device? The shared price list comes back.")){delete EDITS[month]; redo(month); render()} return}
+});
+$("ed").addEventListener("click",function(){editing=!editing; this.setAttribute("aria-pressed",editing?"true":"false"); this.textContent=editing?"Done editing":"Edit rates"; this.className=editing?"tool":"tool alt"; render()});
+var _render=render; render=function(){_render(); updEdbar()};
 render();
 </script>
 </body></html>
