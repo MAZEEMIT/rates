@@ -1234,7 +1234,8 @@ function viewSSR() {
   return `<div class="drop" id="drop"><b>Drop SSR PDFs here</b> or <label class="lnk">choose files<input type="file" id="fpick" accept="application/pdf" multiple hidden></label>
     <div class="mut">Any number at once. Each file is read in your browser. Nothing is uploaded anywhere.</div></div>
   ${dash}
-  ${SSRS.length ? `<div class="batch"><button data-act="batch_v">Print all ready vouchers</button><button data-act="batch_c">Print all claim reports</button><button data-act="batch_s">Print all SSR reports</button><button data-act="export_sum">Download summary (CSV)</button></div>
+  ${ui.ssrUndo && !SSRS.length ? `<p class="mut">${ui.ssrUndo.length} SSRs cleared. <button data-act="ssr_undo">Undo</button></p>` : ''}
+  ${SSRS.length ? `<div class="batch"><button class="x" data-act="ssr_clear">Clear all ${SSRS.length} SSRs</button><button data-act="batch_v">Print all ready vouchers</button><button data-act="batch_c">Print all claim reports</button><button data-act="batch_s">Print all SSR reports</button><button data-act="export_sum">Download summary (CSV)</button></div>
   <table class="t"><thead><tr><th>Distributor</th><th>ASM</th><th>Month</th><th>Net sale</th><th>Stock gaps</th><th>Negatives</th><th>Invalid bonus</th><th>Final claim</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mut">No SSR yet.</p>'}
   <div id="detail">${ui.sel ? detail(SSRS.find(r => r.id === ui.sel)) : ''}</div>`;
 }
@@ -1367,6 +1368,8 @@ const curRec = () => SSRS.find(x => x.id === ui.sel);
 ACT.open = el => { ui.sel = el.dataset.id; ui.sub = 'summary'; render(); const d = $('#detail'); if (d) d.scrollIntoView({ behavior: 'smooth' }); };
 ACT.close_detail = () => { ui.sel = null; render(); };
 ACT.sub = el => { ui.sub = el.dataset.sub; render(); };
+ACT.ssr_clear = () => { if (!SSRS.length || !confirm('Remove all ' + SSRS.length + ' SSRs from the list? (You can undo right after.)')) return false; ui.ssrUndo = SSRS; SSRS = []; ui.sel = null; saveAll(); render(); toast('All SSRs cleared'); };
+ACT.ssr_undo = () => { if (!ui.ssrUndo) return false; SSRS = ui.ssrUndo.concat(SSRS); ui.ssrUndo = null; saveAll(); render(); toast('SSRs brought back'); };
 ACT.del_ssr = el => { if (!confirm('Remove this SSR from the list?')) return; SSRS = SSRS.filter(r => r.id !== el.dataset.id); if (ui.sel === el.dataset.id) ui.sel = null; saveAll(); render(); toast('SSR removed from the list'); };
 ACT.copy_msg = () => { const t = $('#msg'); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => document.execCommand('copy')); else document.execCommand('copy'); toast('Message copied'); };
 ACT.edit_dist = async el => { const d = DB.dists.find(x => x.id === el.dataset.id); if (d) { const r = await newDistModal(null, d); saveAll(); render(); if (r) toast('Distributor updated'); } };
@@ -2198,6 +2201,7 @@ function viewDcInv() {
   return `<h3>DC vs INV</h3><div class="drop" id="dcdrop"><b>Drop the DC and its invoice (2 PDFs) here</b> or <label class="lnk">choose files<input type="file" id="dcpick" accept="application/pdf" multiple hidden></label>
     <div class="mut">I tell which one is the DC and which is the invoice. Read in your browser, nothing is uploaded.</div></div>
   ${ui.dcmsg ? `<p class="mut">${esc(ui.dcmsg)}</p>` : ''}
+  ${(cur || ui.dcL || ui.invL) ? `<div class="row"><button class="x" data-act="dc_clear">Clear form</button></div>` : ''}
   ${cur ? `<div class="row"><button class="pri" data-act="dc_print">Print report (differences, DC, invoice)</button><button data-act="dc_save">${cur.saved ? 'Saved' : 'Save this check'}</button></div>${dcSummaryHTML(cur)}` : ''}
   ${hist.length ? `<h4>Saved checks</h4><table class="t"><tbody>${hist.map(h => `<tr><td>${esc(h.at.slice(0, 10))}</td><td>${esc(h.party)}</td><td>DC ${esc(h.dcNo)}</td><td>Inv ${esc(h.invNo)}</td><td><span class="tag ${h.bad ? 'bad' : 'ok'}">${h.bad ? h.bad + ' to fix' : 'clear'}</span></td><td class="acts"><button class="x" data-act="dc_del" data-id="${h.id}">&times;</button></td></tr>`).join('')}</tbody></table>` : ''}`;
 }
@@ -2218,6 +2222,7 @@ async function dcInvFiles(files) {
   ui.dcinv = { id: 'dc' + Date.now(), at: new Date().toISOString(), ym: pm, dc, inv, res, pairs: res.pairs, saved: false };
   ui.dcL = ui.invL = null; render();
 }
+ACT.dc_clear = () => { ui.dcinv = null; ui.dcL = ui.invL = null; ui.dcmsg = ''; render(); toast('Form cleared'); };
 ACT.dc_save = () => { const c = ui.dcinv; if (!c || c.saved) return false; DB.dcinv = DB.dcinv || [];
   DB.dcinv.push({ id: c.id, at: c.at, ym: c.ym, party: c.dc.meta.party || c.inv.meta.name || '', dcNo: c.dc.meta.dcNo || '', invNo: c.inv.meta.invNo || '', bad: c.res.bad, warn: c.res.warn, dc: c.dc, inv: c.inv, diffs: c.res.diffs });
   c.saved = true; saveAll(); render(); toast('Check saved'); };
