@@ -849,7 +849,24 @@ C.ORDER_RULES = [
   [/\bINTRA\s*-?\s*C\b(?!\s*(CZ|SACHET|EFF|LIQ|DROP|ALU|TAB|JAR|MANGO|500))/i, 'INTRA-C TAB JAR ORANGE 30S'],
   [/\bBLISTER\b/ig, 'ALU']
 ];
+/* One-line orders: SPOs often send "Instacid 100, Finago 150 Macstin 30" in a single line. Split into one item per line first. */
+C.splitOrderLines = function (text) {
+  const UNIT = /^(ml|mg|gm|g|mcg|kg|s|'s|’s|tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syp|syrup|drop|drops|sachet|sachets|jar|cream|oil|gel|inj|vial|strip|strips|pack|pcs|pc|packs|ctn|ctns|carton|cartons|cotton|box|units?|chewable|blister|alu)\b/i;
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const parts = /=\s*\d/.test(line) && !/[,;|•]/.test(line) ? [line] : line.split(/\s*[,;|•]\s*|\s+\+\s+|\s+&\s+(?=[A-Za-z][^&]*\d)/);
+    parts.forEach(p => {
+      p = p.trim(); if (!p) return;
+      // after a quantity (number, optional unit word) followed by a new product name, start a new item
+      const re = /(\d+\s*(?:pcs?|packs?|ctns?|cartons?|cotton|units?)?)\s+(?=([A-Za-z][A-Za-z.\-]*))/g; let m, cut = [], last = 0;
+      while ((m = re.exec(p))) { const next = m[2], rest = p.slice(m.index + m[0].length); if (UNIT.test(rest)) continue; cut.push(m.index + m[1].length); }
+      let s = 0; cut.forEach(c => { out.push(p.slice(s, c).trim()); s = c; }); out.push(p.slice(s).trim());
+    });
+  });
+  return out.filter(Boolean).join('\n');
+};
 C.parseOrder = function (text, price) {
+  text = C.splitOrderLines(text);
   const out = [];
   const seen = new Set();
   text.split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(raw => {

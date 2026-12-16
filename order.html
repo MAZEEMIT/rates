@@ -96,6 +96,23 @@ function nextCode(area){var a=areaByName(area),pre=a?a.code:"UNA",mx=0;DB.forEac
 function fixDB(){DB.forEach(function(d){if(!d.id)d.id=uid();if(!d.area){var a=areaByName(d.city);d.area=a?a.name:""}else{var a2=areaByName(d.area);if(a2)d.area=a2.name}});
   DB.forEach(function(d){if(!d.code||DB.some(function(x){return x!==d&&x.code===d.code})){d.code=nextCode(d.area)}})}
 function nk(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"").replace(/emaan/g,"eman").replace(/marwa/g,"mrwa")}
+
+/* One-line orders: SPOs often send "Instacid 100, Finago 150 Macstin 30" in a single line. Split into one item per line first. */
+function splitOrderLines (text) {
+  const UNIT = /^(ml|mg|gm|g|mcg|kg|s|'s|’s|tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syp|syrup|drop|drops|sachet|sachets|jar|cream|oil|gel|inj|vial|strip|strips|pack|pcs|pc|packs|ctn|ctns|carton|cartons|cotton|box|units?|chewable|blister|alu)\b/i;
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const parts = /=\s*\d/.test(line) && !/[,;|•]/.test(line) ? [line] : line.split(/\s*[,;|•]\s*|\s+\+\s+|\s+&\s+(?=[A-Za-z][^&]*\d)/);
+    parts.forEach(p => {
+      p = p.trim(); if (!p) return;
+      // after a quantity (number, optional unit word) followed by a new product name, start a new item
+      const re = /(\d+\s*(?:pcs?|packs?|ctns?|cartons?|cotton|units?)?)\s+(?=([A-Za-z][A-Za-z.\-]*))/g; let m, cut = [], last = 0;
+      while ((m = re.exec(p))) { const next = m[2], rest = p.slice(m.index + m[0].length); if (UNIT.test(rest)) continue; cut.push(m.index + m[1].length); }
+      let s = 0; cut.forEach(c => { out.push(p.slice(s, c).trim()); s = c; }); out.push(p.slice(s).trim());
+    });
+  });
+  return out.filter(Boolean).join('\n');
+}
 function loadDB(){var m=ls("ord_db",null);DB=m&&m.length?m:JSON.parse(JSON.stringify(AD.distributors));
   // 1) an entry that matches a database distributor (by code, else by name, old spellings count) is RENAMED in place and keeps its own code, id and SPO; nothing new is added for it
   DB.forEach(function(d){var s=AD.distributors.filter(function(x){return (d.code&&x.code===d.code)||nk(x.name)===nk(d.name)})[0];if(s){if(!d.code)d.code=s.code;if(!d.area)d.area=s.area;if(nk(s.name)===nk(d.name)&&d.name!==s.name)d.name=s.name}});
@@ -137,7 +154,7 @@ function splitDist(s){s=s.replace(/\s+/g," ").trim();var m=s.match(/^(.*?)\s*\(\
   for(var k2=Math.min(4,ws.length-1);k2>=1;k2--){var t2=ws.slice(ws.length-k2).join(" ");if(all.some(function(c){return cmp(c)===cmp(t2)}))return {name:ws.slice(0,ws.length-k2).join(" "),city:t2}}
   return {name:s,city:""}}
 function parseOrder(txt){
-  var lines=txt.split(/\r?\n/),hdr={},out=[],grp=null,slots=[],gseen=[];
+  txt=splitOrderLines(txt);var lines=txt.split(/\r?\n/),hdr={},out=[],grp=null,slots=[],gseen=[];
   for(var i=0;i<lines.length;i++){var l=lines[i].trim();if(!l)continue;
     var mg=l.match(/^\(?\s*(excellent|elegant|sellvis)(\s+group|\s+healthcare)?\s*\)?\s*[:\-]?$/i);
     if(mg){grp={excellent:"ex",elegant:"el",sellvis:"sv"}[mg[1].toLowerCase()];if(gseen.indexOf(grp)<0)gseen.push(grp);continue}

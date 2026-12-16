@@ -98,3 +98,9 @@ test('dc vs inv: a changed rate, a missing row and a quantity change are all cau
   const t = C.dcInvCompare(dc, inv, { price: seed.price['2026-12'] }).diffs.map(d => d.type);
   ['rate', 'qty', 'missing_on_inv'].forEach(k => assert.ok(t.includes(k), k));
 });
+
+test('splitOrderLines: a whole SPO order sent in one line becomes one item per line', () => {
+  assert.strictEqual(C.splitOrderLines('Instacid syp mint 100, Finago syp 120ml 150 Macstin syp 60ml 30'), 'Instacid syp mint 100\nFinago syp 120ml 150\nMacstin syp 60ml 30');
+  assert.strictEqual(C.splitOrderLines('Instacid 2 ctn Finago 1 ctn'), 'Instacid 2 ctn\nFinago 1 ctn');
+  assert.strictEqual(C.splitOrderLines('Finago syp 120 ml 50'), 'Finago syp 120 ml 50');
+});
