@@ -1400,13 +1400,14 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
-const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['dcinv', 'DC vs INV'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['orders', 'Orders'], ['dists', 'Distributors'], ['team', 'Team'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
+const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['dcinv', 'DC vs INV'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['calc', 'Bonus calculator'], ['orders', 'Orders'], ['dists', 'Distributors'], ['team', 'Team'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
-const NAV_GROUPS = [['Daily work', ['panel', 'ssr', 'vouchers', 'orders']], ['Check', ['compare', 'dcinv']], ['Records', ['price', 'dists', 'team']], ['System', ['backup', 'settings']]];
+const NAV_GROUPS = [['Daily work', ['panel', 'ssr', 'vouchers', 'orders']], ['Check', ['compare', 'dcinv']], ['Records', ['price', 'calc', 'dists', 'team']], ['System', ['backup', 'settings']]];
 const ICON = (() => { const i = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return {
   panel: i('<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'), ssr: i('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'),
   vouchers: i('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>'), orders: i('<path d="M6 4h12l2 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8z"/><path d="M4 8h16M9 12h6"/>'),
   compare: i('<path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>'), dcinv: i('<path d="M8 3h8l4 4v14H4V3z"/><path d="M8 12h8M8 16h5"/>'),
+  calc: i('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>'),
   price: i('<path d="M3 12l9-9h8v8l-9 9z"/><circle cx="15.5" cy="8.5" r="1.2"/>'), dists: i('<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>'),
   team: i('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.8.9 3 2.7 3 5.6"/>'),
   backup: i('<path d="M7 18a4 4 0 0 1-.6-7.9A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v6m-3-3l3-3 3 3"/>'), settings: i('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
@@ -1415,7 +1416,7 @@ function render() {
   const app = $('#app'); if (!app) return;
   if (ui.tab === 'compare' && SSRS.length < 2) ui.tab = 'ssr';
   if (ui.tab === 'panel' && !SSRS.length) ui.tab = 'ssr'; // Home is active only when at least one SSR is added
-  const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, dcinv: viewDcInv, vouchers: viewVouchers, price: viewPrice, orders: viewOrders, dists: viewDists, team: viewTeam, backup: viewBackup, settings: viewSettings };
+  const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, dcinv: viewDcInv, vouchers: viewVouchers, price: viewPrice, calc: viewCalc, orders: viewOrders, dists: viewDists, team: viewTeam, backup: viewBackup, settings: viewSettings };
   const y = window.scrollY;
   const readyN = SSRS.filter(r => { const A = analyzeRec(r); return statusOf(r, A)[1] === 'ok'; }).length;
   const vis = NAV.filter(n => (n[0] !== 'panel' || SSRS.length) && (n[0] !== 'compare' || SSRS.length > 1));
@@ -1430,7 +1431,7 @@ function render() {
   app.innerHTML = `<div class="shell">
     <aside class="side"><div class="brand"><img src="${LOGOS.beon}" alt=""><div><b>AMSAL Desk</b><span>Works offline</span></div></div>
       <div class="snav">${groups}</div>
-      <div class="sfoot"><a href="index.html">Price list &amp; bonus page</a><a href="order.html">Gen Order page</a><a href="bonus.html">Claim calculator (login)</a></div></aside>
+      </aside>
     <div class="content"><div class="top"><img class="mbrand" src="${LOGOS.beon}" alt=""><h1>${lab[ui.tab] || 'SSR check'}</h1><span class="sp"></span>
       <button data-act="db_update" title="Get the latest prices, bonus schemes and distributors from the database folder">Download update</button><button data-act="bk_now" title="Back up everything Desk worked on">Back up data</button></div>
     <main>${(views[ui.tab] || viewSSR)()}</main></div>
@@ -1438,7 +1439,7 @@ function render() {
     <div class="sheet${ui.more ? ' open' : ''}" data-act="more"><div class="sheetc" onclick="event.stopPropagation()"><div class="grab"></div>
       <div class="sg">${rest.map(navBtn).join('')}</div>
       <div class="sa"><button data-act="db_update">Download update</button><button data-act="bk_now">Back up data</button></div>
-      <div class="sl"><a href="index.html">Price list &amp; bonus page</a><a href="order.html">Gen Order page</a><a href="bonus.html">Claim calculator (login)</a></div></div></div>
+      </div></div>
   </div>`;
   bindDrops();
   window.scrollTo(0, y);
@@ -1727,7 +1728,14 @@ function pmKey() { if (!ui.pm || !DB.price[ui.pm]) ui.pm = latestKey(DB.price); 
 const numOrNull = s => { s = String(s).trim(); if (s === '' || s === '-') return null; const n = parseFloat(s); return isNaN(n) ? null : n; };
 const optSel = (list, val) => list.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`).join('');
 
+const embed = (src, title) => `<iframe src="${src}" title="${title}" style="width:100%;height:calc(100vh - 120px);min-height:620px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>`;
 function viewPrice() {
+  return `<p class="mut">Edit rates, bonus and highlights here (Edit mode). The PDF menus print or save the price list and bonus scheme. Desk uses your edits for SSR checks and orders on this device.</p>` + embed('index.html', 'Price list and bonus scheme');
+}
+function viewCalc() {
+  return `<p class="mut">Bonus claim calculator. Sign in with your SM or ASM login.</p>` + embed('bonus.html', 'Bonus claim calculator');
+}
+function viewPriceOld() {
   const pm = pmKey(); ui.psub = ui.psub || 'price';
   const months = Object.keys(DB.price).sort();
   const subs = [['price', 'Price list'], ['bonus', 'Bonus scheme'], ['changes', 'Apply changes & checks'], ['print', 'PDFs']];
@@ -2674,6 +2682,41 @@ function applyAliasSeeds() {
     atop = Math.max(atop, x.v || 1); });
   DB.priceAddsDone = atop;
 }
+/* ===== Price list & bonus page edits (index.html, same browser) feed Desk ===== */
+const PUB_KEY = 'amsal_pub_edits_v1', PT = '\t';
+const pubEdits = () => { try { return JSON.parse(localStorage.getItem(PUB_KEY)) || {}; } catch (e) { return {}; } };
+let _pubC = null;
+function withPubEdits(AD) { // same rules as applyEdits() in index.html: edits sit on top of the shared database
+  if (!AD || !AD.months) return AD;
+  const raw = localStorage.getItem(PUB_KEY) || ''; if (!raw || raw === '{}') return AD;
+  if (_pubC && _pubC.AD === AD && _pubC.raw === raw) return _pubC.out;
+  let E = {}; try { E = JSON.parse(raw) || {}; } catch (e) { return AD; }
+  const MD = JSON.parse(JSON.stringify(AD.months)), afterB = (tp, n, m) => Math.round(tp * n / (n + m));
+  Object.keys(E).forEach(mk => { const d = MD[mk], e = E[mk]; if (!d) return;
+    Object.keys(e.price || {}).forEach(k => { const a = k.split(PT), v = e.price[k]; (d[a[0]] || []).forEach(r => { if (r[0] === a[1] && r[1] === a[2]) { const b = r[3]; r[2] = v.mrp; r[3] = v.dp; if (v.dp !== b) r[4] = 1; } }); });
+    Object.keys(e.mark || {}).forEach(k => { const a = k.split(PT), v = e.mark[k]; (d[a[0]] || []).forEach(r => { if (r[0] === a[1] && r[1] === a[2]) r[7] = v || 0; }); });
+    Object.keys(e.bonus || {}).forEach(k => { const a = k.split(PT), v = e.bonus[k], rows = d[a[0]]; if (!rows) return;
+      let i = -1; rows.forEach((r, j) => { if (r[0] === a[1] && r[1] === a[2]) i = j; });
+      if (v.del) { if (i > -1) rows.splice(i, 1); return; }
+      const row = [a[1], a[2], v.tp, v.n, v.m, afterB(v.tp, v.n, v.m), 1];
+      if (i > -1) { row[7] = rows[i][7] || 0; rows[i] = row; } else rows.push(row);
+      const mv = (e.mark || {})[a[0] + PT + a[1] + PT + a[2]]; if (mv) row[7] = mv; });
+  });
+  const out = Object.assign({}, AD, { months: MD }); _pubC = { AD, raw, out }; return out;
+}
+function syncPubBonus() { // bonus edits made on the page: change TP and N+M on matching Desk lines, add new lines, remove deleted ones
+  const E = pubEdits(), G = { BE: 'Elegant', BX: 'Excellent', BS: 'Sellvis' }; let n = 0;
+  Object.keys(E).forEach(mk => { const L = DB.bonus[mk]; if (!L) return;
+    Object.keys(E[mk].bonus || {}).forEach(k => { const a = k.split(PT), v = E[mk].bonus[k], g = G[a[0]]; if (!g) return;
+      const tok = t => String(t).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean), et = tok(a[1]);
+      const same = L.filter(x => { if (x.g !== g) return false; const lt = new Set(tok(x.name).concat((x.all || []).flatMap(tok))); return et.every(w => lt.has(w)); }); // every word of the page's product name is in the Desk line
+      if (v.del) { same.forEach(x => { L.splice(L.indexOf(x), 1); n++; }); return; }
+      if (same.length) same.forEach(x => { if (+x.tp !== +v.tp || +x.n !== +v.n || +x.m !== +v.m) { x.tp = +v.tp; x.n = +v.n; x.m = +v.m; n++; } });
+      else { L.push({ g, name: a[1], tp: +v.tp, n: +v.n, m: +v.m, all: String(a[1]).toLowerCase().split(/\s+/).filter(w => w.length > 2).slice(0, 2), not: [], note: 'added on the price list page' }); n++; } }); });
+  return n;
+}
+function pubResync(quiet) { const n = syncSiteData(dbSource(), true) + syncPubBonus(); if (n) { saveAll(); render(); if (!quiet) toast('Desk updated with your price list and bonus edits (' + n + ' changes)'); } return n; }
+window.addEventListener('storage', e => { if (e.key === PUB_KEY) pubResync(false); });
 function syncSiteData(AD = window.AMSAL_DATA, quiet) {
   if (!AD) return 0; let n = 0;
   const f1 = C.pkey;
@@ -2690,8 +2733,9 @@ const KEY_LATEST = 'amsal_desk_latest_v1', KEY_BK = 'amsal_desk_backup_v1';
 const DB_URLS = ['https://mazeemit.github.io/rates/database/data.js', 'https://raw.githubusercontent.com/MAZEEMIT/rates/main/database/data.js'];
 let LATEST = null, bkState = { at: '', msg: 'No backup yet in this session.' };
 try { LATEST = JSON.parse(localStorage.getItem(KEY_LATEST)); } catch (e) { LATEST = null; }
-const dbSource = () => { const a = LATEST && LATEST.data, b = window.AMSAL_DATA; return a && b ? ((b.updated || '') > (a.updated || '') ? b : a) : (a || b || null); }; // newest of the two
-const dbSourceName = () => (LATEST && dbSource() === LATEST.data) ? 'downloaded ' + LATEST.at.slice(0, 16).replace('T', ' ') + ' (' + LATEST.src + ')' : window.AMSAL_DATA ? 'loaded with the page (database folder)' : 'none';
+const dbBase = () => { const a = LATEST && LATEST.data, b = window.AMSAL_DATA; return a && b ? ((b.updated || '') > (a.updated || '') ? b : a) : (a || b || null); }; // newest of the two
+const dbSource = () => withPubEdits(dbBase()); // newest of the two
+const dbSourceName = () => (LATEST && dbBase() === LATEST.data) ? 'downloaded ' + LATEST.at.slice(0, 16).replace('T', ' ') + ' (' + LATEST.src + ')' : window.AMSAL_DATA ? 'loaded with the page (database folder)' : 'none';
 function parseDataJs(text) { const w = {}; new Function('window', text)(w); if (!w.AMSAL_DATA || !w.AMSAL_DATA.months) throw new Error('That is not a database file'); return w.AMSAL_DATA; }
 ACT.db_update = async () => {
   let AD = null, src = '', err = '';
@@ -2700,7 +2744,7 @@ ACT.db_update = async () => {
   const keep = { updated: AD.updated, months: AD.months, distributors: AD.distributors, regions: AD.regions };
   LATEST = { data: keep, at: new Date().toISOString(), src };
   try { localStorage.setItem(KEY_LATEST, JSON.stringify(LATEST)); } catch (e) {}
-  const n = syncSiteData(keep, true); saveAll(); render();
+  const n = syncSiteData(withPubEdits(keep), true) + syncPubBonus(); saveAll(); render();
   const left = Object.keys(keep.months).reduce((a, k) => a + C.dbDiff(DB.price, DB.bonus, keep, k).length, 0);
   toast('Database dated ' + (AD.updated || 'unknown') + ' downloaded from ' + src + '. ' + n + ' price changes applied' + (left ? '; ' + left + ' differences still need a look (see Settings)' : '; everything matches') + '.', !!left);
 };
@@ -2789,7 +2833,7 @@ function viewDatabase() {
 
 (function start() {
   const st = document.createElement('style'); st.textContent = RCSS.replace(/@page\{[^}]*\}/, '').replace(/\*\{box-sizing:border-box\}body\{[^}]*\}/, '').replace(/\.r-page\{[^}]*\}\.r-page:last-child\{[^}]*\}/, ''); document.head.appendChild(st);
-  loadAll(); applyAliasSeeds(); syncSiteData(dbSource()); saveAll(); render();
+  loadAll(); applyAliasSeeds(); syncSiteData(dbSource()); syncPubBonus(); saveAll(); render();
   window.__amsal = { C, getPdfjs, get DB() { return DB; }, get SSRS() { return SSRS; }, ui, render, analyzeRec, addFiles, voucherHTML, claimReportHTML, ssrReportHTML };
 })();
 
