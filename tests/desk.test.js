@@ -13,6 +13,20 @@ test('suggestQty: closing short -> sold +10% to next 10 (66.67 -> 70)', () => as
 test('suggestQty: bonus is added on top of regular qty', () => assert.strictEqual(C.suggestQty(20, 50, 5).qty, 25));
 test('suggestQty: nothing sold -> only bonus; negatives ignored', () => { assert.strictEqual(C.suggestQty(0, 10, 0).qty, 0); assert.strictEqual(C.suggestQty(-5, -5, 3).qty, 3); });
 
+test('mergeSpo: picks the better number and keeps the SPO qty visible', () => {
+  const mk = (name, sold, closing, sug) => ({ name, g: 'Elegant', sold, closing, bonus: 0, reg: sug, sug, qty: sug, flags: [] });
+  const S = { lines: [mk('A', 60, 5, 70), mk('B', 20, 50, 20), mk('C', 40, 0, 40)], sellvis: [], info: { A: { sold: 60, closing: 5, bonus: 0 }, B: { sold: 20, closing: 50, bonus: 0 }, C: { sold: 40, closing: 0, bonus: 0 }, D: { sold: 0, closing: 30, bonus: 0 }, E: { sold: 0, closing: 0, bonus: 0 } } };
+  const P = n => ({ name: n, dp: 10, g: 'Elegant' });
+  const items = [{ p: P('A'), qty: '30', status: 'ok' }, { p: P('B'), qty: '24', status: 'ok' }, { p: P('C'), qty: '100', status: 'ok' }, { p: P('D'), qty: '12', status: 'ok' }, { p: P('E'), qty: '12', status: 'ok' }, { p: P('F'), qty: '5', status: 'ok' }, { raw: 'zzz', qty: '3', status: 'review' }];
+  const M = C.mergeSpo(S, items), g = n => M.lines.find(l => l.name === n);
+  assert.strictEqual(g('A').qty, 70); assert.strictEqual(g('A').spo, 30); // SPO too low -> SSR number
+  assert.strictEqual(g('B').qty, 24); assert.strictEqual(g('B').src, 'spo'); // within range -> SPO number
+  assert.strictEqual(g('C').qty, 40); // SPO too high -> SSR number
+  assert.strictEqual(g('D').qty, 0); assert.strictEqual(g('D').spo, 12); // no sale, stock held -> hold
+  assert.strictEqual(g('E').qty, 12); // no sale no stock -> keep SPO, flagged
+  assert.strictEqual(g('F').qty, 5); assert.match(g('F').why, /not on this SSR/);
+  assert.strictEqual(M.unmatched.length, 1);
+});
 test('roundTo: SPO credit note rounds to nearest 100 (10,018.40 -> 10,000)', () => { assert.strictEqual(C.roundTo(10018.4, 100), 10000); assert.strictEqual(C.roundTo(2810, 100), 2800); });
 test('r2 keeps 2 decimals', () => assert.strictEqual(C.r2(660.685), 660.69));
 test('afterBonus: TP spread over bonus pack', () => assert.strictEqual(C.afterBonus(100, 10, 1), 91));

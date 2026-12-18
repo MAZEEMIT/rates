@@ -733,7 +733,8 @@ C.suggestOrder = function (A) {
     const b = by[p.name] || (by[p.name] = { p, sold: 0, closing: 0, bonus: 0, gap: 0, noScheme: false, notes: [] }); if (note && !b.notes.includes(note)) b.notes.push(note); b.rows = (b.rows || 0) + 1; if (b.p === p && order.indexOf(p.name) < 0) order.push(p.name);
     b.sold += x.sold || 0; b.closing += x.closing || 0; if (x.bonus > 0) { b.bonus += x.bonus; if (!x.line) b.noScheme = true; } b.gap += x.gap || 0;
   });
-  const lines = [], sellvis = [];
+  const lines = [], sellvis = [], info = {};
+  Object.keys(by).forEach(n => { info[n] = { sold: by[n].sold, closing: by[n].closing, bonus: by[n].bonus, g: by[n].p.g }; });
   order.forEach(n => {
     const b = by[n], s = C.suggestQty(b.sold, b.closing, b.bonus); if (s.qty <= 0) return;
     const flags = [];
@@ -744,7 +745,31 @@ C.suggestOrder = function (A) {
     if (b.sold > 0 && s.qty > 3 * b.sold) flags.push('more than 3x sold');
     (b.p.g === 'Sellvis' ? sellvis : lines).push({ name: n, g: b.p.g, sold: b.sold, closing: b.closing, bonus: b.bonus, reg: s.reg, sug: s.qty, qty: s.qty, flags });
   });
-  return { lines, sellvis, skipped };
+  return { lines, sellvis, skipped, info };
+};
+/* SSR + SPO order together: for each product compare what the SPO asks with what the SSR suggests and pick the better number.
+   Rule (to confirm with Azeem): SPO qty within 50%..150% of the SSR suggestion -> keep the SPO qty; otherwise use the SSR suggestion.
+   Product the SPO asks that has no sale and stock on the SSR -> 0 (hold). Product not on the SSR at all, or no sale and no stock -> keep the SPO qty and flag. SPO quantities are never lost: they stay in the SPO column. */
+C.mergeSpo = function (S, items) {
+  const info = S.info || {}, unmatched = [];
+  const mk = l => Object.assign({}, l, { spo: null, src: 'ssr', why: 'SSR suggests, SPO did not ask' });
+  const lines = S.lines.map(mk), sellvis = S.sellvis.map(mk);
+  const num = q => String(q || '').match(/\d+/g) ? String(q).match(/\d+/g).reduce((a, x) => a + (+x), 0) : 0;
+  const spoQ = {}, spoG = {};
+  items.forEach(it => { if (!it.p || it.status === 'unavailable' || it.status === 'review') { unmatched.push(it); return; } const n = it.p.name; spoQ[n] = (spoQ[n] || 0) + num(it.qty); spoG[n] = it.p.g; });
+  Object.keys(spoQ).forEach(n => {
+    const q = spoQ[n], g = spoG[n], inf = info[n];
+    let l = lines.find(x => x.name === n) || sellvis.find(x => x.name === n);
+    if (!l) { l = { name: n, g, sold: inf ? inf.sold : 0, closing: inf ? inf.closing : 0, bonus: inf ? inf.bonus : 0, reg: 0, sug: 0, qty: 0, flags: [], spo: null, src: 'spo', why: '' }; (g === 'Sellvis' ? sellvis : lines).push(l); }
+    l.spo = q;
+    if (l.sug > 0) {
+      if (q >= 0.5 * l.sug && q <= 1.5 * l.sug) { l.qty = q; l.src = 'spo'; l.why = 'SPO close to SSR suggestion (' + l.sug + ')'; }
+      else { l.qty = l.sug; l.src = 'ssr'; l.why = q < l.sug ? 'SPO asks less than the SSR need (' + q + ' vs ' + l.sug + ')' : 'SPO asks more than the SSR need (' + q + ' vs ' + l.sug + ')'; }
+    } else if (!inf) { l.qty = q; l.src = 'spo'; l.why = 'not on this SSR, SPO qty kept, check'; }
+    else if (inf.sold <= 0 && inf.closing > 0) { l.qty = 0; l.src = 'ssr'; l.why = 'no sale this month and ' + inf.closing + ' in stock: hold (SPO asked ' + q + ')'; }
+    else { l.qty = q; l.src = 'spo'; l.why = 'no sale and no stock on the SSR, SPO qty kept, check'; }
+  });
+  return { lines, sellvis, unmatched };
 };
 
 C.analyze = function (ssr, ctx) {
@@ -2010,16 +2035,22 @@ function viewSugg() {
   if (S.final) return `<div class="card">${head}<p class="mut">Final order. Held for your review: you send it yourself.</p><textarea id="sgout" class="msg tall">${esc(sugText(S))}</textarea>
     <div class="row"><button data-act="sg_copy">Copy</button><button data-act="sg_back">Back to draft</button><button data-act="sg_close">Close</button></div></div>`;
   const rows = ['Excellent', 'Elegant'].map(g => { const a = S.lines.filter(x => x.g === g); if (!a.length) return '';
-    return `<tr><th colspan="7">${g}</th></tr>` + a.map(x => { const i = S.lines.indexOf(x);
-      return `<tr><td>${esc(x.name)}${x.flags.length ? `<div class="mut">${esc(x.flags.join('; '))}</div>` : ''}</td><td class="n">${x.sold}</td><td class="n">${x.closing}</td><td class="n">${x.bonus || ''}</td><td class="n">${x.sug}</td><td><input type="number" min="0" value="${x.qty}" data-chg="sgqty" data-i="${i}" style="width:72px"></td><td><button class="x" data-act="sg_del" data-i="${i}">&times;</button></td></tr>`; }).join(''); }).join('');
-  const sv = S.sellvis.length ? `<p class="mut"><b>Sellvis needed (not in order):</b> ${S.sellvis.map(x => esc(x.name) + ' = ' + x.qty).join(', ')}</p>` : '';
+    return `<tr><th colspan="${S.merged ? 8 : 7}">${g}</th></tr>` + a.map(x => { const i = S.lines.indexOf(x);
+      const nt = x.flags.concat(S.merged && x.why ? [x.why] : []); return `<tr><td>${esc(x.name)}${nt.length ? `<div class="mut">${esc(nt.join('; '))}</div>` : ''}</td><td class="n">${x.sold}</td><td class="n">${x.closing}</td><td class="n">${x.bonus || ''}</td><td class="n">${x.sug}</td>${S.merged ? `<td class="n">${x.spo == null ? '' : x.spo}${x.spo != null && x.qty !== x.spo ? ` <button class="x" data-act="sg_usespo" data-i="${i}">use</button>` : ''}</td>` : ''}<td><input type="number" min="0" value="${x.qty}" data-chg="sgqty" data-i="${i}" style="width:72px"></td><td><button class="x" data-act="sg_del" data-i="${i}">&times;</button></td></tr>`; }).join(''); }).join('');
+  const sv = S.sellvis.length ? `<p class="mut"><b>Sellvis ${S.merged ? '(separate order)' : 'needed (not in order)'}:</b> ${S.sellvis.map(x => esc(x.name) + ' = ' + x.qty).join(', ')}</p>` : '';
+  const um = (S.unmatched || []).length ? `<p class="mut"><b>SPO lines not matched (check):</b> ${S.unmatched.map(x => esc(x.raw)).join('; ')}</p>` : '';
   const sk = S.skipped.length ? `<p class="mut"><b>Left out:</b> ${S.skipped.map(x => esc(x.name) + ' (' + x.why + ')').join(', ')}</p>` : '';
   return `<div class="card">${head}<p class="mut">DRAFT with suggested numbers. Regular item: closing at or above sold = sold qty; closing below sold = sold +10%, rounded up to the next 10. Bonus items: that plus the bonus qty. Change any number, remove a line with &times;, then press Final order.</p>
-    <table class="t sm"><thead><tr><th>Product</th><th class="n">Sold</th><th class="n">Closing</th><th class="n">Bonus</th><th class="n">Suggested</th><th>Order qty</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nothing to order from this SSR.</td></tr>'}</tbody></table>${sv}${sk}
+    <table class="t sm"><thead><tr><th>Product</th><th class="n">Sold</th><th class="n">Closing</th><th class="n">Bonus</th><th class="n">Suggested</th>${S.merged ? '<th class="n">SPO</th>' : ''}<th>Order qty</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8">Nothing to order from this SSR.</td></tr>'}</tbody></table>${sv}${um}${sk}
+    <div style="margin-top:8px"><div class="mut">SPO order (optional): paste it to compare with the SSR. The system picks the better number per product and says why. SPO quantities stay visible.</div><textarea id="sgspo" class="msg" rows="4" placeholder="Instacid 100&#10;Finago 150">${esc(S.spoText || '')}</textarea><div class="row"><button data-act="sg_merge">Compare with SPO order</button>${S.merged ? '<button data-act="sg_unmerge">Remove SPO</button>' : ''}</div></div>
     <div class="row"><button class="pri" data-act="sg_final">Final order</button><button data-act="sg_close">Close draft</button></div></div>`;
 }
 ACT.sg_make = el => { const rec = SSRS.find(r => r.id === el.dataset.id); if (!rec) return; const d = DB.dists.find(x => x.id === rec.distId) || {}; const S = C.suggestOrder(analyzeRec(rec));
   ui.sugg = Object.assign({ recId: rec.id, dist: d.name || rec.file, ym: rec.ym, final: false }, S); ui.tab = 'orders'; render(); window.scrollTo(0, 0); };
+ACT.sg_merge = () => { const S = ui.sugg; if (!S) return; const t = ($('#sgspo') || {}).value || ''; S.spoText = t; if (!S.base) S.base = { lines: S.lines, sellvis: S.sellvis }; const items = C.parseOrder(t, DB.price[C.pickMonth(DB.price, S.ym || '9999-12')]);
+  const M = C.mergeSpo({ lines: S.base.lines, sellvis: S.base.sellvis, info: S.info }, items); S.lines = M.lines; S.sellvis = M.sellvis; S.unmatched = M.unmatched; S.merged = true; render(); toast('Compared with SPO order'); };
+ACT.sg_unmerge = () => { const S = ui.sugg; if (!S || !S.base) return; S.lines = S.base.lines; S.sellvis = S.base.sellvis; S.unmatched = []; S.merged = false; S.base = null; render(); };
+ACT.sg_usespo = el => { const l = ui.sugg.lines[+el.dataset.i]; if (l && l.spo != null) l.qty = l.spo; render(); };
 ACT.sg_final = () => { if (ui.sugg) ui.sugg.final = true; render(); };
 ACT.sg_back = () => { if (ui.sugg) ui.sugg.final = false; render(); };
 ACT.sg_close = () => { ui.sugg = null; render(); };
