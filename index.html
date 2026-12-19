@@ -126,8 +126,10 @@ section+section{margin-top:18px}
   .ghd .gb{font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#333}
   .ghd .gt{font-size:15px;font-weight:800;color:#000}
   .ghd .gd{font-size:8.5px;color:#444}
-  .grp{break-before:page}
-  .grp:first-child{break-before:auto}
+  .grp{display:block;break-before:page;page-break-before:always}
+  .grp:first-child{break-before:auto;page-break-before:auto}
+  .grp{break-after:page;page-break-after:always}
+  .grp:last-child{break-after:auto;page-break-after:auto}
   .grp>section>h2,.gl{display:none}
   .grp section+section{margin-top:14px}
   .grp[data-g="ex"]{--cf:8.2px;--pv:3px}
