@@ -85,7 +85,7 @@ td.cp{font-size:12px;color:var(--muted);min-width:180px;max-width:300px}
 table.pl td,table.pl th,table.bl td,table.bl th{border:1px solid var(--line)}
 td.rs{white-space:nowrap}
 .bnote{margin-top:14px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.6;max-width:760px}
-.bnote .mon{color:#d33a2c}
+.bnote .bmon{color:#d33a2c;font-weight:700}
 td.cp .na{font-style:italic}
 .ptitle{display:none}
 .hd{display:flex;align-items:center;gap:12px}
@@ -101,12 +101,12 @@ td.cp .na{font-style:italic}
 .pmenu label:hover{background:var(--bg)}
 .pmenu label.all{border-top:1px solid var(--line);margin-top:4px;padding-top:10px;border-radius:0 0 6px 6px}
 .pmenu input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent)}
-.pmenu .go{margin-top:6px;width:100%}
+.pmenu .go,.pmenu .go2{margin-top:6px;width:100%}.pmenu .go2:disabled{opacity:.45;cursor:not-allowed}
 .pmenu .go:disabled{opacity:.45;cursor:not-allowed}
 .ghd,.pn{display:none}
 .gl{height:26px;width:auto;vertical-align:middle;margin-right:8px;border-radius:4px;background:#fff}
 section+section{margin-top:18px}
-@page{size:210mm 297mm;margin:6.35mm}
+@page{size:A4;margin:0.25in}
 .prsel{width:auto;flex:0 0 auto;font-weight:600;color:#fff;background:var(--accent);border-color:var(--accent);cursor:pointer}
 .prsel option{color:var(--fg);background:var(--surface)}
 @media print{
@@ -150,7 +150,7 @@ section+section{margin-top:18px}
   table.bl td,table.bl td.name{font-size:12px;padding:4px 6px}
   table.bl td.sr{font-size:11px}
   .bnote{font-size:12.5px;border-radius:0;border-color:#888;max-width:none;margin-top:12px;break-inside:avoid}
-  .bnote .mon{color:#c00}
+  .bnote .bmon{color:#c00!important;font-weight:700}
   tr{break-inside:avoid}
   thead{display:table-header-group}
 }
@@ -192,6 +192,7 @@ button.mini.x{border-color:#b3261e;color:#b3261e;float:right}
         <label><input type="checkbox" data-g="ex"> Excellent</label>
         <label><input type="checkbox" data-g="sv"> Sellvis HealthCare</label>
         <label class="all"><input type="checkbox" data-all="1"> All groups</label>
+        <button type="button" class="tool go2" disabled>View selected</button>
         <button type="button" class="tool go" disabled>Print selected</button>
       </div></div>
   </div>
@@ -280,7 +281,7 @@ function bonusList(g,rows){
   });
   return '<section>'+h2(g,true)+'<div class="scroll"><table class="bl"><colgroup><col class="b1"><col class="b2"><col class="b3"><col class="b4"><col class="b5"><col class="b6"></colgroup><thead><tr><th>#</th><th>Product</th><th>Pack</th><th class="n">TP incl. GST</th><th class="n">Bonus</th><th class="n">After bonus</th></tr></thead><tbody>'+h+'</tbody></table></div></section>';
 }
-function bonusNote(cls){return '<div class="bnote '+cls+'">A.O.A Dear Distributors, Managers &amp; SPOs<br>Company has announced Bonus schemes on mentioned products above to further enhance your Sale of month <b class="mon">'+esc(BMONTH)+'</b>.<br>Regards<br><b>Chaudhry Mushtaq Ahmad. (SM)</b></div>'}
+function bonusNote(cls){return '<div class="bnote '+cls+'">A.O.A Dear Distributors, Managers &amp; SPOs<br>Company has announced Bonus schemes on mentioned products above to further enhance your Sale of month <b class="bmon">'+esc(MNAME)+'</b>.<br>Regards<br><b>Chaudhry Mushtaq Ahmad. (SM)</b></div>'}
 function bonusGroup(g){
   var inner=bonusList(g,g==="el"?BE:g==="ex"?BX:BS);
   return inner?'<div class="grp" data-g="'+g+'">'+ghd(g,"b")+inner+bonusNote("pn")+'</div>':"";
@@ -325,18 +326,39 @@ function doPrint(kind,sel){
   Promise.all(imgs.map(function(i){return i.decode?i.decode().catch(function(){}):Promise.resolve()})).then(go,go);
   if(window.self!==window.top){ var n=$("pnote"); n.hidden=false; n.textContent='If no print window opened, this preview blocks printing. Open the page at mazeemit.github.io/rates and print from there; choose "Save as PDF" as the printer to export.'; }
 }
+// view on screen (no print dialog): the same pages the print uses, shown like paper, with Print and Close
+function closeView(){var o=$("viewer"); if(o){window.removeEventListener("resize",o._fit); o.remove();} document.body.style.overflow=""}
+function viewDoc(kind,sel){
+  closeView();
+  var was=printing; printing=true; PDATE=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  var body=groupsHtml(sel,kind); printing=was;
+  var css=[].slice.call(document.querySelectorAll("style")).map(function(x){return x.textContent}).join("\n").replace(/@media print/g,"@media all");
+  css+="\nhtml,body{background:#fff!important}body{width:210mm;margin:0;padding:0.25in;box-sizing:border-box}.grp+.grp{border-top:2px dashed #999;margin-top:14px;padding-top:14px}.amnav{display:none!important}";
+  var title=(kind==="b"?"Bonus scheme ":"Price list ")+MNAME;
+  var o=document.createElement("div"); o.id="viewer";
+  o.setAttribute("style","position:fixed;inset:0;z-index:99;background:#4a5654;display:flex;flex-direction:column");
+  o.innerHTML='<div style="display:flex;gap:8px;align-items:center;background:#fff;padding:8px 14px;border-bottom:1px solid #ccd"><b style="flex:1;font-size:16px">'+esc(title)+'</b><button type="button" class="tool" data-v="print">Print</button><button type="button" class="tool alt" data-v="close">Close</button></div><div style="flex:1;overflow:auto;padding:12px 8px 40px"><div class="vs" style="margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);overflow:hidden"><iframe title="'+esc(title)+'" style="border:0;display:block;background:#fff"></iframe></div></div>';
+  document.body.appendChild(o); document.body.style.overflow="hidden";
+  var f=o.querySelector("iframe"), vs=o.querySelector(".vs"), d=f.contentDocument;
+  d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><main>'+body+'</main></body></html>'); d.close();
+  var fit=function(){var w=794, sc=Math.min(1,(o.clientWidth-16)/w); f.style.width=w+"px"; f.style.transform="scale("+sc+")"; f.style.transformOrigin="top left"; var h=Math.max(400,d.documentElement.scrollHeight); f.style.height=h+"px"; vs.style.width=Math.round(w*sc)+"px"; vs.style.height=Math.round(h*sc)+"px"};
+  setTimeout(fit,200); setTimeout(fit,900); o._fit=fit; window.addEventListener("resize",fit);
+  o.addEventListener("click",function(e){var a=e.target.closest("[data-v]"); if(!a)return; if(a.dataset.v==="close")closeView(); else {try{f.contentWindow.focus(); f.contentWindow.print()}catch(x){}}});
+}
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeView()});
 function closeMenus(except){[].slice.call(document.querySelectorAll(".pmenu")).forEach(function(p){if(p!==except){p.hidden=true;var b=p.parentNode.querySelector(".prsel");if(b)b.setAttribute("aria-expanded","false")}})}
 function placeMenu(btn,pm){var r=btn.getBoundingClientRect(), w=pm.offsetWidth, vw=document.documentElement.clientWidth; pm.style.top=(r.bottom+6)+"px"; pm.style.left=Math.max(8,Math.min(r.right-w,vw-w-8))+"px";}
 window.addEventListener("scroll",function(){closeMenus()},{passive:true});
 function setupMenu(id){
-  var box=$(id), btn=box.querySelector(".prsel"), pm=box.querySelector(".pmenu"), go=pm.querySelector(".go"), all=pm.querySelector("input[data-all]");
+  var box=$(id), btn=box.querySelector(".prsel"), pm=box.querySelector(".pmenu"), go=pm.querySelector(".go"), go2=pm.querySelector(".go2"), all=pm.querySelector("input[data-all]");
   var cbs=[].slice.call(pm.querySelectorAll("input[data-g]"));
-  function sync(){var n=cbs.filter(function(c){return c.checked}).length; all.checked=(n===cbs.length); go.disabled=!n; go.textContent=n?("Print "+n+" group"+(n>1?"s":"")):"Print selected"}
+  function sync(){var n=cbs.filter(function(c){return c.checked}).length; all.checked=(n===cbs.length); go.disabled=!n; go2.disabled=!n; go2.textContent=n?("View "+n+" group"+(n>1?"s":"")):"View selected"; go.textContent=n?("Print "+n+" group"+(n>1?"s":"")):"Print selected"}
   btn.addEventListener("click",function(e){e.stopPropagation(); var open=pm.hidden; closeMenus(pm); pm.hidden=!open; btn.setAttribute("aria-expanded",open?"true":"false"); if(open)placeMenu(btn,pm)});
   pm.addEventListener("click",function(e){e.stopPropagation()});
   all.addEventListener("change",function(){cbs.forEach(function(c){c.checked=all.checked}); sync()});
   cbs.forEach(function(c){c.addEventListener("change",sync)});
   go.addEventListener("click",function(){var sel=ORDER.filter(function(g){return cbs.some(function(c){return c.dataset.g===g&&c.checked})}); if(!sel.length)return; pm.hidden=true; btn.setAttribute("aria-expanded","false"); doPrint(tab==="bo"?"b":"p",sel)});
+  go2.addEventListener("click",function(){var sel=ORDER.filter(function(g){return cbs.some(function(c){return c.dataset.g===g&&c.checked})}); if(!sel.length)return; pm.hidden=true; btn.setAttribute("aria-expanded","false"); viewDoc(tab==="bo"?"b":"p",sel)});
   sync();
 }
 document.addEventListener("click",function(){closeMenus()});
