@@ -1604,6 +1604,7 @@ function buildVoucher(rec) {
   if (d.smCredit) payees.push({ name: s.sm, desig: 'Sales Manager', tag: 'SM', note: d.smCredit });
   if (d.asmCredit) payees.push({ name: shortName(d.asm), desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
   if (d.fm && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
+  (d.more || []).forEach(m => { if (+m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
   /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
   (d.spos || []).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
@@ -1665,7 +1666,7 @@ function viewVouchers() {
       <label>Installment taken from payee<select data-chg="vf" data-f="instPayee"><option value="-1">none</option>${v.payees.map((p, i) => `<option value="${i}" ${+v.instPayee === i ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
     </div>
     <h4>Credit notes (SM, ASM, SPOs)</h4>
-    ${v.payees.map((p, i) => `<div class="prow"><input ${f('payees.' + i + '.name', p.name)}><select data-chg="vf" data-f="payees.${i}.tag">${['SM', 'ASM', 'FM', 'SPO'].map(t => `<option ${p.tag === t ? 'selected' : ''}>${t}</option>`).join('')}</select><input type="number" ${f('payees.' + i + '.note', p.note)}><button class="x" data-act="v_delp" data-i="${i}">&times;</button></div>`).join('')}
+    ${v.payees.map((p, i) => `<div class="prow"><input ${f('payees.' + i + '.name', p.name)}><select data-chg="vf" data-f="payees.${i}.tag">${['SM', 'ASM', 'FM', 'SPO'].map(t => `<option ${p.tag === t ? 'selected' : ''}>${t}</option>`).join('')}</select><input type="number" ${f('payees.' + i + '.note', p.note)} title="Total credit note"><input type="number" class="sm" ${f('payees.' + i + '.inc', p.inc || '')} placeholder="incentive" title="Incentive this month, added to the credit note"><button class="x" data-act="v_delp" data-i="${i}">&times;</button></div>`).join('')}
     <button data-act="v_addp">+ Add payee</button>
     <h4>Signatures</h4><div class="grid2"><label>Prepared by<input ${f('prepared.name', v.prepared.name)}></label><label>Title<input ${f('prepared.title', v.prepared.title)}></label>
       <label>Approved by (leave empty to drop)<input ${f('approved.name', v.approved ? v.approved.name : '')}></label><label>Title<input ${f('approved.title', v.approved ? v.approved.title : '')}></label></div>
@@ -1677,7 +1678,8 @@ function viewVouchers() {
 function setPath(o, path, val) { const p = path.split('.'); let t = o; for (let i = 0; i < p.length - 1; i++) { if (t[p[i]] == null) t[p[i]] = {}; t = t[p[i]]; } t[p[p.length - 1]] = val; }
 CHG.vf = el => {
   const v = ui.vd, f = el.dataset.f; let val = el.value;
-  const numeric = /(sale|bilty|bonus|amount|note|instMonthly|instPayee)$/.test(f);
+  const numeric = /(sale|bilty|bonus|amount|note|inc|instMonthly|instPayee)$/.test(f);
+  const mi = /^payees\.(\d+)\.inc$/.exec(f); if (mi) { const q = v.payees[+mi[1]]; if (q) q.note = (+q.note || 0) - (+q.inc || 0) + (+val || 0); } // total = fixed + incentive typed this month
   if (f === 'discPct') val = (+val || 0) / 100; else if (numeric) val = +val || 0;
   if (f.startsWith('approved.')) { v.approved = v.approved || { name: '', title: '' }; }
   setPath(v, f, val);
@@ -2117,11 +2119,11 @@ function svgGrouped(items, names, cols) { // items: [{label,key,vals:[..]}]
   <div class="mut">${names.map((nm, j) => `<span style="color:${cols[j]}">&#9632;</span> ${nm}`).join(' &nbsp; ')}</div>`;
 }
 /* ---- distributor and SPO info, each field editable when tapped (roadmap #2 inside #1) ---- */
-const EF_GET = (d, path) => { const [a, b, c] = path.split('.'); if (a === 'd') return d[b]; if (a === 'asm') return b === 'name' ? d.asm : d.asmPhone; if (a === 'fm') return d.fm ? d.fm[b] : ''; if (a === 'spo') return ((d.spos || [])[+b] || {})[c]; };
+const EF_GET = (d, path) => { const [a, b, c] = path.split('.'); if (a === 'd') return d[b]; if (a === 'asm') return b === 'name' ? d.asm : d.asmPhone; if (a === 'fm') return d.fm ? d.fm[b] : ''; if (a === 'spo') return ((d.spos || [])[+b] || {})[c]; if (a === 'more') return ((d.more || [])[+b] || {})[c]; };
 function logEdit(d, f, v, who) { // every change made in Desk is recorded with its time, so DATAMAN can apply it exactly once
   try { const L = DB.edits = DB.edits || []; L.push({ d: d.name, f, v: v == null ? '' : v, who: who || '', at: new Date().toISOString() }); if (L.length > 300) L.splice(0, L.length - 300); } catch (e) { }
 }
-function efSet(d, path, v) { const [a, b, c] = path.split('.'); if (a === 'd') d[b] = v; else if (a === 'asm') { if (b === 'name') d.asm = v; else d.asmPhone = v; } else if (a === 'fm') { d.fm = d.fm || { name: '', amount: 0, phone: '' }; d.fm[b] = v; } else if (a === 'spo') { const p = (d.spos || [])[+b]; if (!p) throw new Error('SPO row not found'); p[c] = v; if (c === 'pct' && v) p.fixed = 0; if (c === 'fixed' && v) p.pct = 0; } }
+function efSet(d, path, v) { const [a, b, c] = path.split('.'); if (a === 'd') d[b] = v; else if (a === 'asm') { if (b === 'name') d.asm = v; else d.asmPhone = v; } else if (a === 'fm') { d.fm = d.fm || { name: '', amount: 0, phone: '' }; d.fm[b] = v; } else if (a === 'spo') { const p = (d.spos || [])[+b]; if (!p) throw new Error('SPO row not found'); p[c] = v; if (c === 'pct' && v) p.fixed = 0; if (c === 'fixed' && v) p.pct = 0; } else if (a === 'more') { const m = (d.more || [])[+b]; if (!m) throw new Error('Row not found'); m[c] = v; } }
 const efKind = path => /phone$/i.test(path) || /\.phone$/.test(path) || path === 'asm.phone' ? 'tel' : /(pct|pctSv|fixed|amount)$/.test(path) ? 'num' : 'text';
 function efField(d, path, label, suffix) {
   const v = EF_GET(d, path), kind = efKind(path), has = kind === 'num' ? +v > 0 : !!String(v == null ? '' : v).trim();
@@ -2134,11 +2136,12 @@ function efMissing(d) { let n = 0; ['d.phone', 'd.address', 'd.city', 'asm.name'
 function efCard(d) {
   const miss = efMissing(d), open = ui.efOpen === d.id || (ui.edit && ui.edit.id === d.id), sel = ((ui.hf || {}).name || []).includes(d.name);
   const spos = (d.spos || []).map((p, i) => `<div class="efrow"><span class="tag">SPO ${i + 1}</span>${efField(d, 'spo.' + i + '.name', 'Name')}${efField(d, 'spo.' + i + '.phone', 'Contact')}${efField(d, 'spo.' + i + '.address', 'Address')}${p.fixed ? efField(d, 'spo.' + i + '.fixed', 'Salary Rs') : efField(d, 'spo.' + i + '.pct', 'Elegant/Excellent %', '%') + efField(d, 'spo.' + i + '.pctSv', 'Sellvis %', '%')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="spo" data-i="${i}">&times;</button></div>`).join('');
+  const cnt = {}, more = (d.more || []).map((m, i) => { cnt[m.role] = (cnt[m.role] || 1) + 1; return `<div class="efrow"><span class="tag">${esc(m.role)} ${cnt[m.role]}</span>${efField(d, 'more.' + i + '.name', 'Name')}${efField(d, 'more.' + i + '.phone', 'Contact')}${efField(d, 'more.' + i + '.amount', 'Fixed Rs')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="more" data-i="${i}">&times;</button></div>`; }).join('');
   return `<div class="card pn ${open ? 'open' : ''} ${sel ? 'selc' : ''}"><div class="pnrow"><button class="pnh" data-act="ef_sel" data-id="${d.id}"><b>${sel ? '\u2713 ' : ''}${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span> ${miss ? `<span class="tag bad">${miss} missing</span>` : '<span class="tag ok">complete</span>'}</button><button class="pne" data-act="ef_open" data-id="${d.id}">${open ? 'Close' : 'Edit'}</button></div>
     ${open ? `<div class="pnb"><div class="efrow"><span class="tag">Distributor</span>${efField(d, 'd.phone', 'Phone')}${efField(d, 'd.address', 'Address')}${efField(d, 'd.city', 'City')}</div>
-    <div class="efrow"><span class="tag">ASM</span>${efField(d, 'asm.name', 'Name')}${efField(d, 'asm.phone', 'Contact')}</div>${spos}
+    <div class="efrow"><span class="tag">ASM</span>${efField(d, 'asm.name', 'Name')}${efField(d, 'asm.phone', 'Contact')}</div>${spos}${more}
     ${d.fm ? `<div class="efrow"><span class="tag">FM</span>${efField(d, 'fm.name', 'Name')}${efField(d, 'fm.phone', 'Contact')}${efField(d, 'fm.amount', 'Pay Rs')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="fm" data-i="0">&times;</button></div>` : ''}
-    <div class="row"><button data-act="pn_add" data-id="${d.id}" data-role="spo">+ Add SPO</button>${d.fm ? '' : `<button data-act="pn_add" data-id="${d.id}" data-role="fm">+ Add FM</button>`}</div></div>` : ''}</div>`;
+    <div class="row"><button data-act="pn_add" data-id="${d.id}" data-role="spo">+ Add SPO</button>${d.fm ? '' : `<button data-act="pn_add" data-id="${d.id}" data-role="fm">+ Add FM</button>`}${['FM', 'ASM', 'SM'].filter(r => r !== 'FM' || d.fm).map(r => `<button data-act="pn_add" data-id="${d.id}" data-role="more" data-r="${r}">+ Add ${r === 'FM' ? 'another ' : ''}${r}</button>`).join('')}</div></div>` : ''}</div>`;
 }
 ACT.ef_sel = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
@@ -2156,9 +2159,9 @@ CHG.ef = el => {
   if (!d) return toast('Did not save: distributor not found', true);
   if (kind === 'tel' && !phoneOk(v)) return toast('Not saved: contact number looks wrong (digits, +, - and spaces only)', true);
   if (kind === 'num') { v = v === '' ? 0 : parseFloat(v); if (!isFinite(v) || v < 0 || (/pct$/.test(path) && v > 100)) return toast('Not saved: enter a valid number' + (/pct$/.test(path) ? ' (0 to 100)' : ''), true); }
-  const pp = path.split('.'), who0 = pp[0] === 'spo' ? (((d.spos || [])[+pp[1]] || {}).name || '') : '';
+  const pp = path.split('.'), who0 = pp[0] === 'spo' ? (((d.spos || [])[+pp[1]] || {}).name || '') : pp[0] === 'more' ? (((d.more || [])[+pp[1]] || {}).name || '') : '';
   try { efSet(d, path, v); } catch (e) { return toast('Did not save: ' + e.message, true); }
-  logEdit(d, pp[0] === 'spo' ? 'spo.' + pp[2] : path, v, pp[0] === 'spo' && pp[2] !== 'name' ? (((d.spos || [])[+pp[1]] || {}).name || '') : who0);
+  logEdit(d, pp[0] === 'spo' ? 'spo.' + pp[2] : pp[0] === 'more' ? 'more.' + pp[2] : path, v, pp[0] === 'spo' && pp[2] !== 'name' ? (((d.spos || [])[+pp[1]] || {}).name || '') : who0);
   ui.edit = null; saveAll(); render(); toast('Saved' + (v === '' || v === 0 ? ' (empty)' : ': ' + v));
 };
 function viewDash() {
@@ -2228,11 +2231,13 @@ ACT.hf_c = el => { if (el.dataset.k === '*') ui.hf = {}; else (ui.hf = ui.hf || 
 ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.dataset.id; render(); return false; };
 ACT.pn_add = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
+  if (el.dataset.role === 'more') { (d.more = d.more || []).push({ role: el.dataset.r, name: '', phone: '', amount: 0 }); logEdit(d, 'more.add', el.dataset.r, ''); saveAll(); render(); toast('Row added. Type the name, contact and fixed amount.'); return false; }
   if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
   logEdit(d, el.dataset.role === 'fm' ? 'fm.add' : 'spo.add', '', ''); saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
 };
 ACT.pn_del = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
+  if (el.dataset.role === 'more') { const m = (d.more || [])[+el.dataset.i] || {}; if (!confirm('Remove ' + (m.name || m.role || 'this person') + '?')) return false; d.more.splice(+el.dataset.i, 1); logEdit(d, 'more.del', m.role || '', m.name || ''); saveAll(); render(); toast('Removed'); return false; }
   const who = el.dataset.role === 'fm' ? (d.fm && d.fm.name) : (d.spos[+el.dataset.i] || {}).name;
   if (!confirm('Remove ' + (who || 'this person') + '?')) return false;
   if (el.dataset.role === 'fm') d.fm = null; else d.spos.splice(+el.dataset.i, 1);
