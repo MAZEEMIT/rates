@@ -1264,12 +1264,33 @@ async function newDistModal(meta, existing) {
   <label>Field Manager name (if any)<input id="nd_fmn" value="${esc((d.fm && d.fm.name) || '')}"></label>
   <label>Field Manager credit note (fixed Rs)<input id="nd_fma" type="number" value="${(d.fm && d.fm.amount) || 0}"></label>
   </div>
-  <p class="mut">More SPOs, FMs, ASMs or SMs: add them on the distributor card (Distributors tab, Edit).</p>
+  ${existing ? `<h4 class="fsec">Team members of this distributor</h4><div id="nd_team"></div>
+  <div class="row"><button data-act="nd_add" data-r="SPO">+ Add SPO</button><button data-act="nd_add" data-r="FM">+ Add FM</button><button data-act="nd_add" data-r="ASM">+ Add ASM</button><button data-act="nd_add" data-r="SM">+ Add SM</button></div>
+  <p class="mut">Add, Deactivate and Remove take effect straight away (they wait for your OK in Sync now). The first SPO and the FM are edited in the fields above.</p>` : ''}
   <div class="row"><button class="pri" data-act="nd_save">Save</button><button data-act="modal_cancel">Cancel</button></div>`;
   const p = modal(html);
   ACT.nd_asm_watch = () => { };
   const hasSv = g => /sellvis|^all$/i.test(String(g || '')), svShow = () => { const on = hasSv($('#nd_group').value); $('#nd_svw').style.display = on ? '' : 'none'; $('#nd_pctl').textContent = on ? 'SPO salary % on Elegant/Excellent sale' : 'SPO salary % of month sale'; };
   $('#nd_group').onchange = svShow; svShow();
+  const people = () => { const L = []; (d.spos || []).forEach((p, i) => L.push({ k: 'spo', i, role: 'SPO', p, pay: +p.pct > 0 ? p.pct + '%' + (+p.pctSv > 0 ? ' / Sellvis ' + p.pctSv + '%' : '') : 'Rs ' + (p.fixed || 0) })); if (d.fm) L.push({ k: 'fm', i: 0, role: 'FM', p: d.fm, pay: 'Rs ' + (d.fm.amount || 0) }); (d.more || []).forEach((p, i) => L.push({ k: 'more', i, role: p.role || '', p, pay: 'Rs ' + (p.amount || 0) })); return L; };
+  const drawTeam = () => { const box = $('#nd_team'); if (!box) return; const L = people();
+    box.innerHTML = L.length ? L.map(x => `<div class="row" style="align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--bd,#ddd);${x.p.inactive ? 'opacity:.55' : ''}"><span style="flex:1"><b>${esc(x.p.name || '(no name yet)')}</b> <span class="mut">${x.role} &middot; ${esc(x.pay)}${x.p.inactive ? ' &middot; inactive' : ''}</span></span><button data-act="nd_off" data-k="${x.k}" data-i="${x.i}">${x.p.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="nd_del" data-k="${x.k}" data-i="${x.i}">Remove</button></div>`).join('') : '<p class="mut">No team members yet.</p>'; };
+  const fillPrimary = () => { const sp = (d.spos || [])[0] || { name: '', pct: 0, fixed: 0 }; $('#nd_spo').value = sp.name || ''; $('#nd_pct').value = sp.pct || 0; $('#nd_fixed').value = sp.fixed || 0; $('#nd_pctsv').value = +sp.pctSv > 0 ? sp.pctSv : ''; $('#nd_fmn').value = (d.fm && d.fm.name) || ''; $('#nd_fma').value = (d.fm && d.fm.amount) || 0; };
+  if (existing) {
+    drawTeam();
+    ACT.nd_add = el => { const r = el.dataset.r, nm = (prompt('Name of the new ' + r) || '').trim(); if (!nm) return false;
+      if (r === 'SPO') { const pc = (prompt('SPO salary % of sale for ' + nm + ' (e.g. 20). Leave blank for a fixed amount') || '').trim(); let fx = 0; if (!pc) fx = +(prompt('Fixed amount Rs for ' + nm) || 0) || 0;
+        (d.spos = d.spos || []).push({ name: nm, pct: +pc || 0, fixed: fx, phone: '' }); logEdit(d, 'spo.add', '', nm); if (+pc > 0) logEdit(d, 'spo.pct', +pc, nm); if (fx) logEdit(d, 'spo.fixed', fx, nm); }
+      else { const am = +(prompt('Fixed credit note Rs for ' + nm + ' (0 if typed each month)') || 0) || 0;
+        if (r === 'FM' && !(d.fm && (d.fm.name || d.fm.amount))) { d.fm = { name: nm, amount: am, phone: '' }; logEdit(d, 'fm.add', '', nm); logEdit(d, 'fm.name', nm, ''); if (am) logEdit(d, 'fm.amount', am, ''); }
+        else { (d.more = d.more || []).push({ role: r, name: nm, phone: '', amount: am }); logEdit(d, 'more.add', r, nm); } }
+      saveAll(); drawTeam(); fillPrimary(); toast(nm + ' added'); return false; };
+    const who = el => { const k = el.dataset.k, i = +el.dataset.i; return { k, i, P: k === 'fm' ? d.fm : k === 'more' ? (d.more || [])[i] : (d.spos || [])[i] }; };
+    ACT.nd_off = el => { const { k, P } = who(el); if (!P) return false; const off = !P.inactive; if (off && !confirm('Deactivate ' + (P.name || 'this person') + '? They stay on record but are left out of new vouchers.')) return false;
+      if (off) P.inactive = true; else delete P.inactive; logEdit(d, k + '.active', off ? 0 : 1, P.name || ''); saveAll(); drawTeam(); return false; };
+    ACT.nd_del = el => { const { k, i, P } = who(el); if (!P) return false; if (!confirm('Remove ' + (P.name || 'this person') + ' completely? (To keep the record, use Deactivate instead.)')) return false;
+      if (k === 'fm') d.fm = null; else if (k === 'more') d.more.splice(i, 1); else d.spos.splice(i, 1); logEdit(d, k + '.del', '', P.name || ''); saveAll(); drawTeam(); fillPrimary(); toast('Removed'); return false; };
+  }
   const sel = $('#nd_asm'); sel.onchange = () => { if (sel.value === '__new') { const n = prompt('New ASM name'); if (n && n.trim()) { DB.asms.push(n.trim()); sel.innerHTML = asmOptions(n.trim()); } else sel.value = ''; } };
   ACT.nd_save = () => {
     const same = $('#nd_same') ? $('#nd_same').value : '';
@@ -1279,8 +1300,9 @@ async function newDistModal(meta, existing) {
     const B0 = existing ? { phone: d.phone, address: d.address, city: d.city, group: d.group, asm: d.asm, sp: clone((d.spos || [])[0] || {}), fm: clone(d.fm || {}) } : null;
     const nd = Object.assign(d, { name, city: $('#nd_city').value.trim(), address: $('#nd_addr').value.trim(), phone: $('#nd_phone').value.trim(), asm, group: $('#nd_group').value,
       roundTo: +$('#nd_round').value || 100, asmCredit: +$('#nd_asmc').value || 0, smCredit: +$('#nd_smc').value || 0 });
-    nd.fm = { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 };
-    nd.spos = $('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : [];
+    nd.fm = (!$('#nd_fmn').value.trim() && !(+$('#nd_fma').value)) ? null : Object.assign({}, d.fm || {}, { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 });
+    const restSpos = (d.spos || []).slice(1);
+    nd.spos = ($('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : []).concat(restSpos);
     if (nd.spos[0]) { if (hasSv($('#nd_group').value) && +$('#nd_pctsv').value > 0) nd.spos[0].pctSv = +$('#nd_pctsv').value; else delete nd.spos[0].pctSv; }
     if (B0) { // every change is logged so the next Sync sends it to DATAMAN (the old form changed Desk only)
       const ch = (f, a, b, who) => { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) logEdit(nd, f, b, who || ''); }, sp = nd.spos[0] || {}, w = sp.name || '';
@@ -2127,7 +2149,7 @@ function svgGrouped(items, names, cols) { // items: [{label,key,vals:[..]}]
 /* ---- distributor and SPO info, each field editable when tapped (roadmap #2 inside #1) ---- */
 const EF_GET = (d, path) => { const [a, b, c] = path.split('.'); if (a === 'd') return d[b]; if (a === 'asm') return b === 'name' ? d.asm : d.asmPhone; if (a === 'fm') return d.fm ? d.fm[b] : ''; if (a === 'spo') return ((d.spos || [])[+b] || {})[c]; if (a === 'more') return ((d.more || [])[+b] || {})[c]; };
 function logEdit(d, f, v, who) { // every change made in Desk is recorded with its time, so DATAMAN can apply it exactly once
-  try { const L = DB.edits = DB.edits || []; L.push({ d: d.name, f, v: v == null ? '' : v, who: who || '', at: new Date().toISOString() }); if (L.length > 300) L.splice(0, L.length - 300); } catch (e) { }
+  try { const L = DB.edits = DB.edits || []; L.push({ d: d.name, f, v: v == null ? '' : v, who: who || '', at: new Date().toISOString(), hold: true }); /* waits for your OK in Sync now */ if (L.length > 300) L.splice(0, L.length - 300); } catch (e) { }
 }
 function efSet(d, path, v) { const [a, b, c] = path.split('.'); if (a === 'd') d[b] = v; else if (a === 'asm') { if (b === 'name') d.asm = v; else d.asmPhone = v; } else if (a === 'fm') { d.fm = d.fm || { name: '', amount: 0, phone: '' }; d.fm[b] = v; } else if (a === 'spo') { const p = (d.spos || [])[+b]; if (!p) throw new Error('SPO row not found'); p[c] = v; if (c === 'pct' && v) p.fixed = 0; if (c === 'fixed' && v) p.pct = 0; } else if (a === 'more') { const m = (d.more || [])[+b]; if (!m) throw new Error('Row not found'); m[c] = v; } }
 const efKind = path => /phone$/i.test(path) || /\.phone$/.test(path) || path === 'asm.phone' ? 'tel' : /(pct|pctSv|fixed|amount)$/.test(path) ? 'num' : 'text';
@@ -2584,7 +2606,7 @@ function viewSync() {
   const rules = cache ? cache.files.rules.filter(r => r.status === 'active').length : 0;
   return `<h3>Sync with DATAMAN</h3><p class="mut">DATAMAN is your private GitHub repo that holds the shared AMSAL database. The token you paste below stays in this browser only. It is not saved in backups.</p>
   ${tok ? `<p>Token: <b>saved on this device</b>. <span class="mut">Last sync: ${last ? (last.ok ? 'success' : 'FAILED') + ' (' + esc(last.action) + ') ' + dmWhen(last.at) + (last.ok ? '' : ' - ' + esc(last.msg)) : 'never'}</span></p>
-  <div class="row"><button class="pri" data-act="sy_now" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Sync now'}</button></div><p class="mut">Sync now: gets what you trained in DATAMAN (you approve each change), then sends your work back.</p>${viewSyncReview()}
+  <div class="row"><button class="pri" data-act="sy_now" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Sync now'}</button></div><p class="mut">Sync now: shows what DATAMAN has for Desk and what Desk wants to send to DATAMAN. You tick what goes in each direction. ${syHeld().length ? '<b>' + syHeld().length + ' change(s) of yours are waiting for your OK.</b>' : 'Nothing of yours is waiting.'}</p>${viewSyncReview()}
   <div class="row"><button class="pri" data-act="dm_test" ${DM.busy ? 'disabled' : ''}>Test connection</button><button class="pri" data-act="dm_pull" ${DM.busy ? 'disabled' : ''}>${DM.busy ? 'Working...' : 'Pull from DATAMAN'}</button><button class="x" data-act="dm_forget">Remove token</button></div>`
       : `<div class="row"><input type="password" id="dmtok" placeholder="Paste token (github_pat_...)" autocomplete="off" style="flex:1;min-width:200px"><button class="pri" data-act="dm_save">Save token</button></div>`}
   ${cache ? `<p class="mut">Last pull: ${dmWhen(cache.at)} (version ${esc(String(cache.sha).slice(0, 7))}). ${counts}. Active rules: ${rules}.</p>` : ''}
@@ -2634,6 +2656,12 @@ function syDiff(inbox) {
   if ((+inbox.voucherSeq || 0) > (+DB.voucherSeq || 0)) add({ k: 'fill', label: 'Voucher counter', old: DB.voucherSeq || 1, val: inbox.voucherSeq, checked: true, set: v => { DB.voucherSeq = +v; } });
   return items;
 }
+const SY_F = { 'd.phone': 'phone', 'd.address': 'address', 'd.city': 'city', 'd.group': 'product group', 'asm.name': 'ASM', 'asm.phone': 'ASM contact', 'spo.pct': 'SPO salary %', 'spo.pctSv': 'SPO Sellvis %', 'spo.fixed': 'SPO fixed amount', 'spo.phone': 'SPO contact', 'spo.address': 'SPO address', 'spo.name': 'SPO name', 'spo.add': 'SPO added', 'spo.del': 'SPO removed', 'spo.active': 'SPO active (1 yes, 0 deactivated)', 'fm.amount': 'FM pay', 'fm.name': 'FM name', 'fm.phone': 'FM contact', 'fm.add': 'FM added', 'fm.del': 'FM removed', 'fm.active': 'FM active (1 yes, 0 deactivated)', 'more.add': 'extra person added', 'more.del': 'extra person removed', 'more.active': 'extra person active (1 yes, 0 deactivated)' };
+function syHeld() { // changes made in Desk that wait for your OK before they go to DATAMAN (same change typed twice is one line, latest value)
+  const G = {}, out = [];
+  (DB.edits || []).filter(e => e.hold).forEach(e => { const k = [e.d, e.f, e.who].join('|'); if (!G[k]) { G[k] = { eds: [], e }; out.push(G[k]); } G[k].eds.push(e); G[k].e = e; });
+  return out.map(g => ({ eds: g.eds, label: g.e.d + ': ' + (SY_F[g.e.f] || g.e.f) + (g.e.who ? ' (' + g.e.who + ')' : ''), val: String(g.e.v === '' ? '(blank)' : g.e.v) }));
+}
 ACT.sy_now = async () => {
   if (!DM.get(DM.KT)) { toast('Paste your DATAMAN token first (below).', true); return false; }
   if (DM.busy) return false; DM.busy = true; render();
@@ -2642,9 +2670,10 @@ ACT.sy_now = async () => {
     try { inbox = JSON.parse(await DM.api('/contents/sync/inbox.json?ref=' + DM.branch, true)); }
     catch (e) { if (!/not found/i.test(e.message)) throw e; }
     const items = inbox ? syDiff(inbox) : [];
+    syHeld().forEach(g => items.push({ k: 'send', id: items.length, label: g.label, old: '', val: g.val, checked: true, eds: g.eds }));
     ui.sync = { items, at: inbox && inbox.at, none: !inbox };
     DM.log('sync pull', true, inbox ? items.length + ' change(s) to review' : 'DATAMAN has nothing to send yet');
-    if (!items.some(it => it.k !== 'info')) { ui.sync = null; DM.busy = false; await backupNow('sync'); toast(inbox ? 'In sync. Nothing new from DATAMAN. Your changes were sent.' : 'DATAMAN has nothing to send yet. Your changes were sent.'); return false; }
+    if (!items.some(it => it.k !== 'info')) { ui.sync = null; DM.busy = false; await backupNow('sync'); toast(inbox ? 'In sync. Nothing new from DATAMAN and nothing waiting to send.' : 'DATAMAN has nothing to send yet and nothing is waiting to send.'); return false; }
     toast(items.length + ' change(s) from DATAMAN to review below.');
   } catch (e) { DM.log('sync pull', false, e.message); toast('Sync failed: ' + e.message, true); }
   DM.busy = false; render(); return false;
@@ -2657,6 +2686,7 @@ ACT.sy_apply = async () => {
   const S = ui.sync; if (!S) return false; let n = 0;
   S.items.forEach(it => {
     if (it.k === 'diff') { if (it.dir === 'dm') { it.set(it.val); n++; } else if (it.dir === 'desk' && it.edit) { logEdit({ name: it.edit.d }, it.edit.f, it.edit.v, it.edit.who); n++; } return; }
+    if (it.k === 'send') { if (it.checked) { it.eds.forEach(e => { delete e.hold; }); n++; } return; }
     if (it.k === 'info' || !it.checked) return;
     if (it.k === 'newdist') { const r = clone(it.rec); r.id = (DB.dists || []).some(x => x.id === r.id) || !r.id ? 'd_' + Date.now() + '_' + n : r.id; r.spos = r.spos || []; DB.dists.push(r); }
     else it.set(it.val); n++; });
@@ -2665,14 +2695,15 @@ ACT.sy_apply = async () => {
 };
 function viewSyncReview() {
   const S = ui.sync; if (!S) return '';
-  const nd = S.items.filter(it => it.k === 'diff').length;
+  const nd = S.items.filter(it => it.k === 'diff').length, ns = S.items.filter(it => it.k === 'send'); if (ns[0]) ns[0].first = true;
   const row = (it, i) => {
     if (it.k === 'info') return `<div class="efrow mut" style="padding:6px 0;border-top:1px solid var(--bd,#ddd)">\u24D8 ${esc(it.label)}</div>`;
+    if (it.k === 'send') return (it.first ? `<h4 style="margin:12px 0 2px">From Desk to DATAMAN: tick what should be sent</h4>` : '') + `<label class="efrow" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd,#ddd)"><input type="checkbox" data-chg="sy_pick" data-i="${i}" ${it.checked ? 'checked' : ''}><span><b>${esc(it.label)}</b><br><span class="mut">will send:</span> ${esc(it.val)}</span></label>`;
     if (it.k !== 'diff') return `<label class="efrow" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd,#ddd)"><input type="checkbox" data-chg="sy_pick" data-i="${i}" ${it.checked ? 'checked' : ''}><span><b>${esc(it.label)}</b><br><span class="mut">${it.old === '' ? 'new' : 'now ' + esc(String(it.old))}:</span> ${esc(String(it.val))}</span></label>`;
     const opt = (v, t) => `<label style="margin-right:12px;white-space:nowrap"><input type="radio" name="sd${i}" value="${v}" data-chg="sy_dir" data-i="${i}" ${it.dir === v ? 'checked' : ''}> ${t}</label>`;
     return `<div class="efrow" style="padding:6px 0;border-top:1px solid var(--bd,#ddd)"><b>${esc(it.label)}</b><br><span class="mut">Desk:</span> ${esc(String(it.old))} &nbsp; <span class="mut">DATAMAN:</span> <b>${esc(String(it.val))}</b><br>${opt('skip', 'Leave both')}${opt('dm', 'Use DATAMAN (change Desk)')}${it.edit ? opt('desk', 'Use Desk (change DATAMAN)') : ''}</div>`;
   };
-  return `<div class="card"><h4>Review changes from DATAMAN (${S.items.filter(it => it.k !== 'info').length})</h4><p class="mut">Blanks are filled automatically (ticked). Where both sides have a value and they differ, you choose the direction for each line. Nothing changes until you tap Apply.</p>
+  return `<div class="card"><h4>Review sync (${S.items.filter(it => it.k !== 'info').length})</h4><p class="mut">Two parts. From DATAMAN to Desk: blanks are filled (ticked); where both have a value and they differ, you choose the direction. From Desk to DATAMAN: your own changes are sent only if ticked; unticked ones stay waiting. Nothing moves until you tap Apply.</p>
   ${nd ? `<div class="row"><span class="mut">All ${nd} differences:</span><button data-act="sy_all" data-v="dm">DATAMAN wins</button><button data-act="sy_all" data-v="desk">Desk wins</button><button data-act="sy_all" data-v="skip">Leave both</button></div>` : ''}
   ${S.items.map(row).join('')}
   <div class="row"><button class="pri" data-act="sy_apply">Apply my choices and send my backup</button><button data-act="sy_cancel">Cancel</button></div></div>`;
@@ -2855,7 +2886,7 @@ async function backupNow(why, quiet) {
   if (!DM.get(DM.KT)) { if (!quiet) { bad = true; msg += ' NOT sent to DATAMAN: paste your token on the Backup & sync tab first.'; evLog('backup upload', false, 'no token saved on this device'); } }
   else if (!tooSoon) {
     const path = 'backups/desk-' + DEVICE + '.json';
-    try { await DM.put(path, deskJson(payload, true), 'AMSAL Desk backup (' + why + ')'); msg += ' Uploaded to DATAMAN.'; evLog('backup upload', true, path, quiet); }
+    try { const up = Object.assign({}, payload, { DB: Object.assign({}, payload.DB, { edits: (payload.DB.edits || []).filter(e => !e.hold) }) }); await DM.put(path, deskJson(up, true), 'AMSAL Desk backup (' + why + ')'); msg += ' Uploaded to DATAMAN.'; evLog('backup upload', true, path, quiet); }
     catch (e) { bad = true; msg += ' Upload to DATAMAN failed: ' + e.message + '. Nothing was lost; it is saved in this browser.'; evLog('backup upload', false, e.message); }
   }
   bkState = { at: payload.at, msg }; if (!quiet || bad) toast(msg, bad); if (ui.tab === 'settings' || ui.tab === 'backup') render();
