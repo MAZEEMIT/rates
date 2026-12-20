@@ -1248,6 +1248,8 @@ async function newDistModal(meta, existing) {
   <label>City<input id="nd_city" value="${esc(d.city)}"></label>
   <label>Address<input id="nd_addr" value="${esc(d.address)}"></label>
   <label>Phone<input id="nd_phone" value="${esc(d.phone)}"></label>
+  <label>Manager name<input id="nd_mgr" value="${esc(d.manager || '')}"></label>
+  <label>Manager number<input id="nd_mgrp" type="tel" value="${esc(d.managerPhone || '')}"></label>
   <label>Product group<select id="nd_group">${(() => { const L = ['', 'Elegant', 'Excellent', 'Elegant + Excellent', 'Excellent + Sellvis', 'All']; if (d.group && !L.includes(d.group)) L.push(d.group); return L.map(g => `<option ${g === d.group ? 'selected' : ''}>${g}</option>`).join(''); })()}</select></label>
   </div>
   <label class="chk"><input type="checkbox" id="nd_inc" ${d.profile && d.profile.salesIncludeBonus ? 'checked' : ''}> This distributor's sales figures include the bonus units (subtract bonus from sales when checking stock)</label>
@@ -1256,26 +1258,36 @@ async function newDistModal(meta, existing) {
   <label>ASM (who it belongs to)<select id="nd_asm">${asmOptions(d.asm)}</select></label>
   <label>ASM credit note (fixed Rs)<input id="nd_asmc" type="number" value="${d.asmCredit || 0}"></label>
   <label>SM credit note (fixed Rs)<input id="nd_smc" type="number" value="${d.smCredit || 0}"></label>
+  <label>Round SPO amount to nearest<input id="nd_round" type="number" value="${d.roundTo || 100}"></label>
+  </div>
+  ${existing ? '' : `<div class="grid2">
   <label>SPO name<input id="nd_spo" value="${esc(spo.name)}"></label>
   <label><span id="nd_pctl">SPO salary % of month sale</span><input id="nd_pct" type="number" step="0.5" value="${spo.pct || 0}"></label>
   <label id="nd_svw" style="display:none">SPO salary % on Sellvis sale<input id="nd_pctsv" type="number" step="0.5" value="${+spo.pctSv > 0 ? spo.pctSv : ''}" placeholder="blank = same %"></label>
   <label>SPO fixed amount (if not %)<input id="nd_fixed" type="number" value="${spo.fixed || 0}"></label>
-  <label>Round SPO amount to nearest<input id="nd_round" type="number" value="${d.roundTo || 100}"></label>
   <label>Field Manager name (if any)<input id="nd_fmn" value="${esc((d.fm && d.fm.name) || '')}"></label>
   <label>Field Manager credit note (fixed Rs)<input id="nd_fma" type="number" value="${(d.fm && d.fm.amount) || 0}"></label>
-  </div>
-  ${existing ? `<h4 class="fsec">Team members of this distributor</h4><div id="nd_team"></div>
+  </div>`}
+  ${existing ? `<h4 class="fsec">Team members of this distributor</h4><div id="nd_team"></div><div id="nd_pp"></div>
   <div class="row"><button data-act="nd_add" data-r="SPO">+ Add SPO</button><button data-act="nd_add" data-r="FM">+ Add FM</button><button data-act="nd_add" data-r="ASM">+ Add ASM</button><button data-act="nd_add" data-r="SM">+ Add SM</button></div>
-  <p class="mut">Add, Deactivate and Remove take effect straight away (they wait for your OK in Sync now). The first SPO and the FM are edited in the fields above.</p>` : ''}
+  <p class="mut">Add, Deactivate and Remove take effect straight away (they wait for your OK in Sync now). Tap Edit on a person to change their name, contact and pay.</p>` : ''}
   <div class="row"><button class="pri" data-act="nd_save">Save</button><button data-act="modal_cancel">Cancel</button></div>`;
   const p = modal(html);
   ACT.nd_asm_watch = () => { };
-  const hasSv = g => /sellvis|^all$/i.test(String(g || '')), svShow = () => { const on = hasSv($('#nd_group').value); $('#nd_svw').style.display = on ? '' : 'none'; $('#nd_pctl').textContent = on ? 'SPO salary % on Elegant/Excellent sale' : 'SPO salary % of month sale'; };
+  const hasSv = g => /sellvis|^all$/i.test(String(g || '')), svShow = () => { const on = hasSv($('#nd_group').value); if (!$('#nd_svw')) return; $('#nd_svw').style.display = on ? '' : 'none'; $('#nd_pctl').textContent = on ? 'SPO salary % on Elegant/Excellent sale' : 'SPO salary % of month sale'; };
   $('#nd_group').onchange = svShow; svShow();
   const people = () => { const L = []; (d.spos || []).forEach((p, i) => L.push({ k: 'spo', i, role: 'SPO', p, pay: +p.pct > 0 ? p.pct + '%' + (+p.pctSv > 0 ? ' / Sellvis ' + p.pctSv + '%' : '') : 'Rs ' + (p.fixed || 0) })); if (d.fm) L.push({ k: 'fm', i: 0, role: 'FM', p: d.fm, pay: 'Rs ' + (d.fm.amount || 0) }); (d.more || []).forEach((p, i) => L.push({ k: 'more', i, role: p.role || '', p, pay: 'Rs ' + (p.amount || 0) })); return L; };
   const drawTeam = () => { const box = $('#nd_team'); if (!box) return; const L = people();
-    box.innerHTML = L.length ? L.map(x => `<div class="row" style="align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--bd,#ddd);${x.p.inactive ? 'opacity:.55' : ''}"><span style="flex:1"><b>${esc(x.p.name || '(no name yet)')}</b> <span class="mut">${x.role} &middot; ${esc(x.pay)}${x.p.inactive ? ' &middot; inactive' : ''}</span></span><button data-act="nd_off" data-k="${x.k}" data-i="${x.i}">${x.p.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="nd_del" data-k="${x.k}" data-i="${x.i}">Remove</button></div>`).join('') : '<p class="mut">No team members yet.</p>'; };
-  const fillPrimary = () => { const sp = (d.spos || [])[0] || { name: '', pct: 0, fixed: 0 }; $('#nd_spo').value = sp.name || ''; $('#nd_pct').value = sp.pct || 0; $('#nd_fixed').value = sp.fixed || 0; $('#nd_pctsv').value = +sp.pctSv > 0 ? sp.pctSv : ''; $('#nd_fmn').value = (d.fm && d.fm.name) || ''; $('#nd_fma').value = (d.fm && d.fm.amount) || 0; };
+    box.innerHTML = L.length ? L.map(x => `<div class="row" style="align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--bd,#ddd);${x.p.inactive ? 'opacity:.55' : ''}"><span style="flex:1"><b>${esc(x.p.name || '(no name yet)')}</b> <span class="mut">${x.role} &middot; ${esc(x.pay)}${x.p.inactive ? ' &middot; inactive' : ''}</span></span><button data-act="nd_edit" data-k="${x.k}" data-i="${x.i}">Edit</button><button data-act="nd_off" data-k="${x.k}" data-i="${x.i}">${x.p.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="nd_del" data-k="${x.k}" data-i="${x.i}">Remove</button></div>`).join('') : '<p class="mut">No team members yet.</p>'; };
+  const hasSvNow = () => /sellvis|^all$/i.test(String(($('#nd_group') || {}).value || d.group || ''));
+  const drawPanel = (k, i) => { const box = $('#nd_pp'); if (!box) return; if (k == null) { box.innerHTML = ''; return; }
+    const P = k === 'fm' ? d.fm : k === 'more' ? (d.more || [])[i] : (d.spos || [])[i]; if (!P) { box.innerHTML = ''; return; }
+    const role = k === 'spo' ? 'SPO' : k === 'fm' ? 'FM' : (P.role || 'Person'), spoK = k === 'spo';
+    box.innerHTML = `<div class="card" style="margin:8px 0"><b>Edit ${role}: ${esc(P.name || '(new)')}</b><div class="grid2">
+      <label>Name<input id="pp_name" value="${esc(P.name || '')}"></label><label>Contact number<input id="pp_phone" type="tel" value="${esc(P.phone || '')}"></label>
+      ${spoK ? `<label>Salary % of sale${hasSvNow() ? ' (Elegant/Excellent)' : ''}<input id="pp_pct" type="number" step="0.5" value="${P.pct || 0}"></label>${hasSvNow() ? `<label>Salary % on Sellvis sale<input id="pp_pctsv" type="number" step="0.5" value="${+P.pctSv > 0 ? P.pctSv : ''}" placeholder="blank = same %"></label>` : ''}<label>Fixed amount (if not %)<input id="pp_fixed" type="number" value="${P.fixed || 0}"></label>` : `<label>Fixed credit note Rs<input id="pp_amt" type="number" value="${P.amount || 0}"></label>`}
+      </div><div class="row"><button class="pri" data-act="nd_pdone" data-k="${k}" data-i="${i}">Done</button><button data-act="nd_pcancel">Cancel</button></div></div>`; };
+  const fillPrimary = () => { drawPanel(null); return; const sp = (d.spos || [])[0] || { name: '', pct: 0, fixed: 0 }; $('#nd_spo').value = sp.name || ''; $('#nd_pct').value = sp.pct || 0; $('#nd_fixed').value = sp.fixed || 0; $('#nd_pctsv').value = +sp.pctSv > 0 ? sp.pctSv : ''; $('#nd_fmn').value = (d.fm && d.fm.name) || ''; $('#nd_fma').value = (d.fm && d.fm.amount) || 0; };
   if (existing) {
     drawTeam();
     ACT.nd_add = el => { const r = el.dataset.r, nm = (prompt('Name of the new ' + r) || '').trim(); if (!nm) return false;
@@ -1286,6 +1298,15 @@ async function newDistModal(meta, existing) {
         else { (d.more = d.more || []).push({ role: r, name: nm, phone: '', amount: am }); logEdit(d, 'more.add', r, nm); } }
       saveAll(); drawTeam(); fillPrimary(); toast(nm + ' added'); return false; };
     const who = el => { const k = el.dataset.k, i = +el.dataset.i; return { k, i, P: k === 'fm' ? d.fm : k === 'more' ? (d.more || [])[i] : (d.spos || [])[i] }; };
+    ACT.nd_edit = el => { drawPanel(el.dataset.k, +el.dataset.i); return false; };
+    ACT.nd_pcancel = () => { drawPanel(null); return false; };
+    ACT.nd_pdone = el => { const k = el.dataset.k, i = +el.dataset.i, P = k === 'fm' ? d.fm : k === 'more' ? (d.more || [])[i] : (d.spos || [])[i]; if (!P) return false;
+      const nm = $('#pp_name').value.trim(), ph = $('#pp_phone').value.trim(); if (ph && !phoneOk(ph)) return toast('Contact number looks wrong (digits, +, - and spaces only)', true);
+      const old = P.name || '', pre = k === 'more' ? 'more.' : k + '.', ch = (f, a, b, who) => { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) logEdit(d, pre + f, b, who); };
+      ch('name', old, nm, old); P.name = nm; const w = k === 'fm' ? '' : nm; ch('phone', P.phone || '', ph, w); P.phone = ph;
+      if (k === 'spo') { const pc = +$('#pp_pct').value || 0, fx = +$('#pp_fixed').value || 0, sv = $('#pp_pctsv') ? (+$('#pp_pctsv').value || 0) : 0; ch('pct', P.pct || 0, pc, w); ch('fixed', P.fixed || 0, fx, w); P.pct = pc; P.fixed = fx; if ($('#pp_pctsv')) { ch('pctSv', P.pctSv || 0, sv, w); if (sv > 0) P.pctSv = sv; else delete P.pctSv; } }
+      else { const am = +$('#pp_amt').value || 0; ch('amount', P.amount || 0, am, w); P.amount = am; }
+      saveAll(); drawTeam(); drawPanel(null); toast((nm || 'Person') + ' saved'); return false; };
     ACT.nd_off = el => { const { k, P } = who(el); if (!P) return false; const off = !P.inactive; if (off && !confirm('Deactivate ' + (P.name || 'this person') + '? They stay on record but are left out of new vouchers.')) return false;
       if (off) P.inactive = true; else delete P.inactive; logEdit(d, k + '.active', off ? 0 : 1, P.name || ''); saveAll(); drawTeam(); return false; };
     ACT.nd_del = el => { const { k, i, P } = who(el); if (!P) return false; if (!confirm('Remove ' + (P.name || 'this person') + ' completely? (To keep the record, use Deactivate instead.)')) return false;
@@ -1297,16 +1318,16 @@ async function newDistModal(meta, existing) {
     const name = $('#nd_name').value.trim(); if (!name) return toast('Name is needed', true);
     const asm = $('#nd_asm').value; if (!asm && !same) return toast('Choose the ASM first', true);
     if (same) { const o = DB.dists.find(x => x.id === same); (o.ssrNames = o.ssrNames || []); if (meta && meta.name && !o.ssrNames.includes(meta.name)) o.ssrNames.push(meta.name); saveAll(); return closeModal(o); }
-    const B0 = existing ? { phone: d.phone, address: d.address, city: d.city, group: d.group, asm: d.asm, sp: clone((d.spos || [])[0] || {}), fm: clone(d.fm || {}) } : null;
+    const B0 = existing ? { mgr: d.manager || '', mgrp: d.managerPhone || '', phone: d.phone, address: d.address, city: d.city, group: d.group, asm: d.asm, sp: clone((d.spos || [])[0] || {}), fm: clone(d.fm || {}) } : null;
     const nd = Object.assign(d, { name, city: $('#nd_city').value.trim(), address: $('#nd_addr').value.trim(), phone: $('#nd_phone').value.trim(), asm, group: $('#nd_group').value,
-      roundTo: +$('#nd_round').value || 100, asmCredit: +$('#nd_asmc').value || 0, smCredit: +$('#nd_smc').value || 0 });
-    nd.fm = (!$('#nd_fmn').value.trim() && !(+$('#nd_fma').value)) ? null : Object.assign({}, d.fm || {}, { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 });
+      manager: $('#nd_mgr').value.trim(), managerPhone: $('#nd_mgrp').value.trim(), roundTo: +$('#nd_round').value || 100, asmCredit: +$('#nd_asmc').value || 0, smCredit: +$('#nd_smc').value || 0 });
+    if (!existing) nd.fm = (!$('#nd_fmn').value.trim() && !(+$('#nd_fma').value)) ? null : Object.assign({}, d.fm || {}, { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 });
     const restSpos = (d.spos || []).slice(1);
-    nd.spos = ($('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : []).concat(restSpos);
-    if (nd.spos[0]) { if (hasSv($('#nd_group').value) && +$('#nd_pctsv').value > 0) nd.spos[0].pctSv = +$('#nd_pctsv').value; else delete nd.spos[0].pctSv; }
+    if (!existing) nd.spos = ($('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : []).concat(restSpos);
+    if (!existing && nd.spos[0]) { if (hasSv($('#nd_group').value) && +$('#nd_pctsv').value > 0) nd.spos[0].pctSv = +$('#nd_pctsv').value; else delete nd.spos[0].pctSv; }
     if (B0) { // every change is logged so the next Sync sends it to DATAMAN (the old form changed Desk only)
       const ch = (f, a, b, who) => { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) logEdit(nd, f, b, who || ''); }, sp = nd.spos[0] || {}, w = sp.name || '';
-      ch('d.phone', B0.phone, nd.phone); ch('d.address', B0.address, nd.address); ch('d.city', B0.city, nd.city); ch('d.group', B0.group, nd.group); ch('asm.name', B0.asm, nd.asm);
+      ch('d.manager', B0.mgr, nd.manager); ch('d.managerPhone', B0.mgrp, nd.managerPhone); ch('d.phone', B0.phone, nd.phone); ch('d.address', B0.address, nd.address); ch('d.city', B0.city, nd.city); ch('d.group', B0.group, nd.group); ch('asm.name', B0.asm, nd.asm);
       if (nd.spos[0]) { ch('spo.pct', B0.sp.pct || 0, sp.pct || 0, w); ch('spo.fixed', B0.sp.fixed || 0, sp.fixed || 0, w); ch('spo.pctSv', B0.sp.pctSv || 0, sp.pctSv || 0, w); }
       ch('fm.amount', B0.fm.amount || 0, (nd.fm || {}).amount || 0, ''); ch('fm.name', B0.fm.name || '', (nd.fm || {}).name || '', '');
     }
