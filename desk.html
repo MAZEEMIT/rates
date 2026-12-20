@@ -2558,34 +2558,37 @@ function syDiff(inbox) {
   const items = [], at = inbox.at || '', edits = DB.edits || [];
   const pend = (dn, pre) => edits.some(e => syN(e.d) === syN(dn) && String(e.f).indexOf(pre) === 0 && (e.at || '') > at); // changed here after DATAMAN built this inbox: ours wins and is pushed next
   const add = it => { it.id = items.length; items.push(it); };
-  const scalar = (d, key, val, label, pre, set) => {
+  const scalar = (d, key, val, label, pre, set, ctx) => { ctx = ctx || { dn: d.name, who: '' };
     if (val == null || val === '' || (typeof val === 'number' && !val)) return; const cur = d[key];
     const blank = cur == null || cur === '' || (typeof cur === 'number' && !cur);
     if (blank) add({ k: 'fill', label: d.name + ': ' + label, old: '', val, checked: true, set });
-    else if (String(cur) !== String(val) && !pend(d.name, pre)) add({ k: 'diff', label: d.name + ': ' + label, old: cur, val, checked: false, set });
+    else if (String(cur) !== String(val) && !pend(ctx.dn, pre)) add({ k: 'diff', label: ctx.dn + ': ' + label, old: cur, val, checked: false, dir: 'skip', set, edit: { d: ctx.dn, f: pre, v: cur, who: ctx.who } });
   };
   (inbox.distributors || []).forEach(r => {
     const keys = [r.name].concat(r.ssrNames || []).map(syN), d = (DB.dists || []).find(x => [x.name].concat(x.ssrNames || []).map(syN).some(k => keys.includes(k)));
     if (!d) { add({ k: 'newdist', label: 'New distributor: ' + r.name, old: '', val: r.name, checked: true, rec: r }); return; }
     [['phone', 'phone', 'phone', 'd.phone'], ['address', 'address', 'address', 'd.address'], ['city', 'city', 'city', 'd.city'], ['group', 'group', 'group', 'd.group']].forEach(([key, rk, lb, pre]) => scalar(d, key, r[rk], lb, pre, v => { d[key] = v; }));
     scalar(d, 'asm', r.asm, 'ASM name', 'asm.name', v => { d.asm = v; }); scalar(d, 'asmPhone', r.asmPhone, 'ASM contact', 'asm.phone', v => { d.asmPhone = v; });
+    const seenSpo = {};
     (r.spos || []).forEach(rp => {
-      if (!(rp.name || '').trim()) return; const p = (d.spos || []).find(x => syN(x.name) === syN(rp.name));
+      if (!(rp.name || '').trim()) return;
+      if (seenSpo[syN(rp.name)]) { add({ k: 'info', label: d.name + ': DATAMAN also has a second rate for SPO ' + rp.name + ' (' + (+rp.pct > 0 ? rp.pct + '%' : 'Rs ' + rp.fixed) + '). Desk keeps one rate per SPO, so this is not compared.', old: '', val: '', checked: false }); return; }
+      seenSpo[syN(rp.name)] = 1; const p = (d.spos || []).find(x => syN(x.name) === syN(rp.name));
       if (!p) { if (!pend(d.name, 'spo.')) add({ k: 'newspo', label: d.name + ': add SPO ' + rp.name, old: '', val: rp.name, checked: true, set: () => { (d.spos = d.spos || []).push({ name: rp.name, pct: +rp.pct || 0, fixed: +rp.fixed || 0, phone: rp.phone || '', address: rp.address || '' }); } }); return; }
-      scalar(p, 'phone', rp.phone, 'SPO ' + rp.name + ' contact', 'spo.phone', v => { p.phone = v; }); scalar(p, 'address', rp.address, 'SPO ' + rp.name + ' address', 'spo.address', v => { p.address = v; });
+      scalar(p, 'phone', rp.phone, 'SPO ' + rp.name + ' contact', 'spo.phone', v => { p.phone = v; }, { dn: d.name, who: rp.name }); scalar(p, 'address', rp.address, 'SPO ' + rp.name + ' address', 'spo.address', v => { p.address = v; }, { dn: d.name, who: rp.name });
       const rpay = +rp.pct > 0 ? { k: 'pct', v: +rp.pct } : +rp.fixed > 0 ? { k: 'fixed', v: +rp.fixed } : null, cpay = +p.pct > 0 ? { k: 'pct', v: +p.pct } : +p.fixed > 0 ? { k: 'fixed', v: +p.fixed } : null;
       const pset = () => { if (rpay.k === 'pct') { p.pct = rpay.v; p.fixed = 0; } else { p.fixed = rpay.v; p.pct = 0; } }, lbl = d.name + ': SPO ' + rp.name + ' pay', show = x => x ? (x.k === 'pct' ? x.v + '%' : 'Rs ' + x.v) : '';
       if (rpay && !cpay) add({ k: 'fill', label: lbl, old: '', val: show(rpay), checked: true, set: pset });
-      else if (rpay && cpay && (rpay.k !== cpay.k || rpay.v !== cpay.v) && !pend(d.name, 'spo.pct') && !pend(d.name, 'spo.fixed')) add({ k: 'diff', label: lbl, old: show(cpay), val: show(rpay), checked: false, set: pset });
+      else if (rpay && cpay && (rpay.k !== cpay.k || rpay.v !== cpay.v) && !pend(d.name, 'spo.pct') && !pend(d.name, 'spo.fixed')) add({ k: 'diff', label: lbl, old: show(cpay), val: show(rpay), checked: false, dir: 'skip', set: pset, edit: { d: d.name, f: cpay.k === 'pct' ? 'spo.pct' : 'spo.fixed', v: cpay.v, who: rp.name } });
     });
     if (r.fm) {
       if (!d.fm) { if (!pend(d.name, 'fm.')) add({ k: 'newspo', label: d.name + ': add FM ' + (r.fm.name || ''), old: '', val: r.fm.name || '', checked: true, set: () => { d.fm = { name: r.fm.name || '', amount: +r.fm.amount || 0, phone: r.fm.phone || '' }; } }); }
-      else { scalar(d.fm, 'name', r.fm.name, 'FM name', 'fm.name', v => { d.fm.name = v; }); scalar(d.fm, 'phone', r.fm.phone, 'FM contact', 'fm.phone', v => { d.fm.phone = v; }); scalar(d.fm, 'amount', +r.fm.amount || 0, 'FM pay', 'fm.amount', v => { d.fm.amount = +v; }); }
+      else { scalar(d.fm, 'name', r.fm.name, 'FM name', 'fm.name', v => { d.fm.name = v; }, { dn: d.name, who: '' }); scalar(d.fm, 'phone', r.fm.phone, 'FM contact', 'fm.phone', v => { d.fm.phone = v; }, { dn: d.name, who: '' }); scalar(d.fm, 'amount', +r.fm.amount || 0, 'FM pay', 'fm.amount', v => { d.fm.amount = +v; }, { dn: d.name, who: '' }); }
     }
   });
   DB.aliases = DB.aliases || {}; const na = Object.keys(inbox.aliases || {}).filter(k => !(k in DB.aliases));
   if (na.length) add({ k: 'fill', label: na.length + ' new product name match' + (na.length > 1 ? 'es' : ''), old: '', val: 'from DATAMAN', checked: true, set: () => na.forEach(k => { DB.aliases[k] = inbox.aliases[k]; }) });
-  Object.keys(inbox.aliases || {}).filter(k => k in DB.aliases && DB.aliases[k] !== inbox.aliases[k]).forEach(k => add({ k: 'diff', label: 'Product match ' + k.split('|')[0], old: DB.aliases[k], val: inbox.aliases[k], checked: false, set: v => { DB.aliases[k] = v; } }));
+  Object.keys(inbox.aliases || {}).filter(k => k in DB.aliases && DB.aliases[k] !== inbox.aliases[k]).forEach(k => add({ k: 'diff', label: 'Product match ' + k.split('|')[0], old: DB.aliases[k], val: inbox.aliases[k], checked: false, dir: 'skip', set: v => { DB.aliases[k] = v; } }));
   DB.vouchers = DB.vouchers || []; const have = new Set(DB.vouchers.map(v => v.no)), nv = (inbox.vouchers || []).filter(v => !have.has(v.no));
   if (nv.length) add({ k: 'fill', label: nv.length + ' voucher' + (nv.length > 1 ? 's' : '') + ' not in this browser (' + nv.map(v => v.no).join(', ') + ')', old: '', val: 'from DATAMAN', checked: true, set: () => nv.forEach(v => DB.vouchers.push({ no: v.no, date: v.date, spec: v.spec })) });
   if ((+inbox.voucherSeq || 0) > (+DB.voucherSeq || 0)) add({ k: 'fill', label: 'Voucher counter', old: DB.voucherSeq || 1, val: inbox.voucherSeq, checked: true, set: v => { DB.voucherSeq = +v; } });
@@ -2601,16 +2604,20 @@ ACT.sy_now = async () => {
     const items = inbox ? syDiff(inbox) : [];
     ui.sync = { items, at: inbox && inbox.at, none: !inbox };
     DM.log('sync pull', true, inbox ? items.length + ' change(s) to review' : 'DATAMAN has nothing to send yet');
-    if (!items.length) { ui.sync = null; DM.busy = false; await backupNow('sync'); toast(inbox ? 'In sync. Nothing new from DATAMAN. Your changes were sent.' : 'DATAMAN has nothing to send yet. Your changes were sent.'); return false; }
+    if (!items.some(it => it.k !== 'info')) { ui.sync = null; DM.busy = false; await backupNow('sync'); toast(inbox ? 'In sync. Nothing new from DATAMAN. Your changes were sent.' : 'DATAMAN has nothing to send yet. Your changes were sent.'); return false; }
     toast(items.length + ' change(s) from DATAMAN to review below.');
   } catch (e) { DM.log('sync pull', false, e.message); toast('Sync failed: ' + e.message, true); }
   DM.busy = false; render(); return false;
 };
+CHG.sy_dir = el => { const it = ((ui.sync || {}).items || [])[+el.dataset.i]; if (it) it.dir = el.value; };
+ACT.sy_all = el => { const S = ui.sync; if (!S) return false; const v = el.dataset.v; S.items.forEach(it => { if (it.k === 'diff' && (v === 'skip' || v === 'dm' || it.edit)) it.dir = v; }); render(); return false; };
 CHG.sy_pick = el => { const it = ((ui.sync || {}).items || [])[+el.dataset.i]; if (it) it.checked = el.checked; };
 ACT.sy_cancel = () => { ui.sync = null; render(); return false; };
 ACT.sy_apply = async () => {
   const S = ui.sync; if (!S) return false; let n = 0;
-  S.items.filter(it => it.checked).forEach(it => {
+  S.items.forEach(it => {
+    if (it.k === 'diff') { if (it.dir === 'dm') { it.set(it.val); n++; } else if (it.dir === 'desk' && it.edit) { logEdit({ name: it.edit.d }, it.edit.f, it.edit.v, it.edit.who); n++; } return; }
+    if (it.k === 'info' || !it.checked) return;
     if (it.k === 'newdist') { const r = clone(it.rec); r.id = (DB.dists || []).some(x => x.id === r.id) || !r.id ? 'd_' + Date.now() + '_' + n : r.id; r.spos = r.spos || []; DB.dists.push(r); }
     else it.set(it.val); n++; });
   ui.sync = null; saveAll(); render(); DM.log('sync apply', true, n + ' change(s) applied'); toast(n + ' change(s) applied. Sending your backup now...');
@@ -2618,9 +2625,17 @@ ACT.sy_apply = async () => {
 };
 function viewSyncReview() {
   const S = ui.sync; if (!S) return '';
-  return `<div class="card"><h4>Review changes from DATAMAN (${S.items.length})</h4><p class="mut">Ticked = will be applied. Blanks are filled automatically (ticked). Where both sides have a value and they differ, nothing is ticked: choose yourself.</p>
-  ${S.items.map((it, i) => `<label class="efrow" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd,#ddd)"><input type="checkbox" data-chg="sy_pick" data-i="${i}" ${it.checked ? 'checked' : ''}><span><b>${esc(it.label)}</b><br>${it.k === 'diff' ? `<span class="mut">here:</span> ${esc(String(it.old))} <span class="mut">DATAMAN:</span> <b>${esc(String(it.val))}</b>` : `<span class="mut">${it.old === '' ? 'new' : 'now ' + esc(String(it.old))}:</span> ${esc(String(it.val))}`}</span></label>`).join('')}
-  <div class="row"><button class="pri" data-act="sy_apply">Apply ticked and send my backup</button><button data-act="sy_cancel">Cancel</button></div></div>`;
+  const nd = S.items.filter(it => it.k === 'diff').length;
+  const row = (it, i) => {
+    if (it.k === 'info') return `<div class="efrow mut" style="padding:6px 0;border-top:1px solid var(--bd,#ddd)">\u24D8 ${esc(it.label)}</div>`;
+    if (it.k !== 'diff') return `<label class="efrow" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd,#ddd)"><input type="checkbox" data-chg="sy_pick" data-i="${i}" ${it.checked ? 'checked' : ''}><span><b>${esc(it.label)}</b><br><span class="mut">${it.old === '' ? 'new' : 'now ' + esc(String(it.old))}:</span> ${esc(String(it.val))}</span></label>`;
+    const opt = (v, t) => `<label style="margin-right:12px;white-space:nowrap"><input type="radio" name="sd${i}" value="${v}" data-chg="sy_dir" data-i="${i}" ${it.dir === v ? 'checked' : ''}> ${t}</label>`;
+    return `<div class="efrow" style="padding:6px 0;border-top:1px solid var(--bd,#ddd)"><b>${esc(it.label)}</b><br><span class="mut">Desk:</span> ${esc(String(it.old))} &nbsp; <span class="mut">DATAMAN:</span> <b>${esc(String(it.val))}</b><br>${opt('skip', 'Leave both')}${opt('dm', 'Use DATAMAN (change Desk)')}${it.edit ? opt('desk', 'Use Desk (change DATAMAN)') : ''}</div>`;
+  };
+  return `<div class="card"><h4>Review changes from DATAMAN (${S.items.filter(it => it.k !== 'info').length})</h4><p class="mut">Blanks are filled automatically (ticked). Where both sides have a value and they differ, you choose the direction for each line. Nothing changes until you tap Apply.</p>
+  ${nd ? `<div class="row"><span class="mut">All ${nd} differences:</span><button data-act="sy_all" data-v="dm">DATAMAN wins</button><button data-act="sy_all" data-v="desk">Desk wins</button><button data-act="sy_all" data-v="skip">Leave both</button></div>` : ''}
+  ${S.items.map(row).join('')}
+  <div class="row"><button class="pri" data-act="sy_apply">Apply my choices and send my backup</button><button data-act="sy_cancel">Cancel</button></div></div>`;
 }
 ACT.dm_save = () => {
   const v = ($('#dmtok') || {}).value ? $('#dmtok').value.trim() : '';
