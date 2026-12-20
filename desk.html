@@ -26,6 +26,7 @@ tr.sel td{background:#eef7f5}tr.bad td{background:#fdecec}tr.warn td{background:
 .alert{background:#fff6dc;border:1px solid #e6c970;border-radius:8px;padding:8px 12px;margin:8px 0}.okbox{background:#e5f4ec;border:1px solid #a9d6bb;border-radius:8px;padding:8px 12px;margin:8px 0}
 .facts{margin:6px 0 6px 18px;padding:0}.chk{display:flex;gap:6px;align-items:center;margin-top:6px}
 textarea.msg{width:100%;min-height:200px;font-family:Consolas,monospace;font-size:12.5px}textarea.tall{min-height:300px}
+.fsec{margin:14px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--pri,#0f5a50);color:var(--pri,#0f5a50)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 14px}.grid2 label,.cols label{display:flex;flex-direction:column;font-size:12px;color:#4b6360;gap:2px}.grid2 input,.grid2 select{font-size:14px;color:#1d2b2a}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:900px){.two{grid-template-columns:1fr}}
 .vgrid{display:grid;grid-template-columns:minmax(380px,1fr) 820px;gap:18px;align-items:start}@media(max-width:1300px){.vgrid{grid-template-columns:1fr}}
@@ -1241,24 +1242,29 @@ async function newDistModal(meta, existing) {
   const html = `<h3>${existing ? 'Edit distributor' : 'New distributor found in SSR'}</h3>
   ${existing ? '' : `<p class="mut">This distributor is not in the list yet. Fill in the details and tell me which ASM it belongs to. Or pick an existing distributor if this is the same one under a different spelling.</p>
   <label>Same as existing distributor? <select id="nd_same"><option value="">No, this is new</option>${others.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>`}
+  <h4 class="fsec">Distribution information</h4>
   <div class="grid2">
   <label>Name<input id="nd_name" value="${esc(d.name)}"></label>
   <label>City<input id="nd_city" value="${esc(d.city)}"></label>
   <label>Address<input id="nd_addr" value="${esc(d.address)}"></label>
   <label>Phone<input id="nd_phone" value="${esc(d.phone)}"></label>
-  <label>ASM (who it belongs to)<select id="nd_asm">${asmOptions(d.asm)}</select></label>
   <label>Product group<select id="nd_group">${(() => { const L = ['', 'Elegant', 'Excellent', 'Elegant + Excellent', 'Excellent + Sellvis', 'All']; if (d.group && !L.includes(d.group)) L.push(d.group); return L.map(g => `<option ${g === d.group ? 'selected' : ''}>${g}</option>`).join(''); })()}</select></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="nd_inc" ${d.profile && d.profile.salesIncludeBonus ? 'checked' : ''}> This distributor's sales figures include the bonus units (subtract bonus from sales when checking stock)</label>
+  <h4 class="fsec">Sales team information</h4>
+  <div class="grid2">
+  <label>ASM (who it belongs to)<select id="nd_asm">${asmOptions(d.asm)}</select></label>
+  <label>ASM credit note (fixed Rs)<input id="nd_asmc" type="number" value="${d.asmCredit || 0}"></label>
+  <label>SM credit note (fixed Rs)<input id="nd_smc" type="number" value="${d.smCredit || 0}"></label>
   <label>SPO name<input id="nd_spo" value="${esc(spo.name)}"></label>
   <label><span id="nd_pctl">SPO salary % of month sale</span><input id="nd_pct" type="number" step="0.5" value="${spo.pct || 0}"></label>
   <label id="nd_svw" style="display:none">SPO salary % on Sellvis sale<input id="nd_pctsv" type="number" step="0.5" value="${+spo.pctSv > 0 ? spo.pctSv : ''}" placeholder="blank = same %"></label>
   <label>SPO fixed amount (if not %)<input id="nd_fixed" type="number" value="${spo.fixed || 0}"></label>
   <label>Round SPO amount to nearest<input id="nd_round" type="number" value="${d.roundTo || 100}"></label>
-  <label>ASM credit note (fixed Rs)<input id="nd_asmc" type="number" value="${d.asmCredit || 0}"></label>
-  <label>SM credit note (fixed Rs)<input id="nd_smc" type="number" value="${d.smCredit || 0}"></label>
   <label>Field Manager name (if any)<input id="nd_fmn" value="${esc((d.fm && d.fm.name) || '')}"></label>
   <label>Field Manager credit note (fixed Rs)<input id="nd_fma" type="number" value="${(d.fm && d.fm.amount) || 0}"></label>
   </div>
-  <label class="chk"><input type="checkbox" id="nd_inc" ${d.profile && d.profile.salesIncludeBonus ? 'checked' : ''}> This distributor's sales figures include the bonus units (subtract bonus from sales when checking stock)</label>
+  <p class="mut">More SPOs, FMs, ASMs or SMs: add them on the distributor card (Distributors tab, Edit).</p>
   <div class="row"><button class="pri" data-act="nd_save">Save</button><button data-act="modal_cancel">Cancel</button></div>`;
   const p = modal(html);
   ACT.nd_asm_watch = () => { };
@@ -1530,7 +1536,7 @@ ACT.rep_ssr = el => { const rec = SSRS.find(r => r.id === el.dataset.id); printD
 ACT.rep_claim = el => { const rec = SSRS.find(r => r.id === el.dataset.id); printDoc('Bonus claim ' + rec.file, [claimReportHTML(rec, analyzeRec(rec))]); };
 ACT.batch_s = () => printDoc('SSR reports', SSRS.map(r => ssrReportHTML(r, analyzeRec(r))));
 ACT.batch_c = () => printDoc('Bonus claim reports', SSRS.map(r => claimReportHTML(r, analyzeRec(r))));
-ACT.to_order = el => { const rec = SSRS.find(r => r.id === el.dataset.id); if (!rec) return; const d = DB.dists.find(x => x.id === rec.distId) || {}; const g = String(d.group || '').toLowerCase(); const groups = []; if (/eleg|both/.test(g)) groups.push('el'); if (/excel|both/.test(g)) groups.push('ex'); try { localStorage.setItem('amsal_handoff', JSON.stringify({ name: (d.name || '').toUpperCase(), city: (d.city || '').toUpperCase(), tel: d.phone || '', groups })); } catch (e) {} location.href = 'order.html'; };
+ACT.to_order = el => { const rec = SSRS.find(r => r.id === el.dataset.id); if (!rec) return; const d = DB.dists.find(x => x.id === rec.distId) || {}; const g = String(d.group || '').toLowerCase(); const groups = []; if (/eleg|both|^all/.test(g)) groups.push('el'); if (/excel|both|^all/.test(g)) groups.push('ex'); try { localStorage.setItem('amsal_handoff', JSON.stringify({ name: (d.name || '').toUpperCase(), city: (d.city || '').toUpperCase(), tel: d.phone || '', groups })); } catch (e) {} location.href = 'order.html'; };
 ACT.batch_v = () => {
   const ready = SSRS.filter(r => statusOf(r, analyzeRec(r))[1] === 'ok');
   if (!ready.length) return toast('No SSR is ready. Resolve the items in "Needs confirmation" first.', true);
