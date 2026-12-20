@@ -1247,9 +1247,10 @@ async function newDistModal(meta, existing) {
   <label>Address<input id="nd_addr" value="${esc(d.address)}"></label>
   <label>Phone<input id="nd_phone" value="${esc(d.phone)}"></label>
   <label>ASM (who it belongs to)<select id="nd_asm">${asmOptions(d.asm)}</select></label>
-  <label>Product group<select id="nd_group">${['', 'Elegant', 'Excellent', 'Elegant + Excellent', 'Sellvis', 'All'].map(g => `<option ${g === d.group ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+  <label>Product group<select id="nd_group">${(() => { const L = ['', 'Elegant', 'Excellent', 'Elegant + Excellent', 'Excellent + Sellvis', 'All']; if (d.group && !L.includes(d.group)) L.push(d.group); return L.map(g => `<option ${g === d.group ? 'selected' : ''}>${g}</option>`).join(''); })()}</select></label>
   <label>SPO name<input id="nd_spo" value="${esc(spo.name)}"></label>
-  <label>SPO salary % of month sale<input id="nd_pct" type="number" step="0.5" value="${spo.pct || 0}"></label>
+  <label><span id="nd_pctl">SPO salary % of month sale</span><input id="nd_pct" type="number" step="0.5" value="${spo.pct || 0}"></label>
+  <label id="nd_svw" style="display:none">SPO salary % on Sellvis sale<input id="nd_pctsv" type="number" step="0.5" value="${+spo.pctSv > 0 ? spo.pctSv : ''}" placeholder="blank = same %"></label>
   <label>SPO fixed amount (if not %)<input id="nd_fixed" type="number" value="${spo.fixed || 0}"></label>
   <label>Round SPO amount to nearest<input id="nd_round" type="number" value="${d.roundTo || 100}"></label>
   <label>ASM credit note (fixed Rs)<input id="nd_asmc" type="number" value="${d.asmCredit || 0}"></label>
@@ -1261,16 +1262,26 @@ async function newDistModal(meta, existing) {
   <div class="row"><button class="pri" data-act="nd_save">Save</button><button data-act="modal_cancel">Cancel</button></div>`;
   const p = modal(html);
   ACT.nd_asm_watch = () => { };
+  const hasSv = g => /sellvis|^all$/i.test(String(g || '')), svShow = () => { const on = hasSv($('#nd_group').value); $('#nd_svw').style.display = on ? '' : 'none'; $('#nd_pctl').textContent = on ? 'SPO salary % on Elegant/Excellent sale' : 'SPO salary % of month sale'; };
+  $('#nd_group').onchange = svShow; svShow();
   const sel = $('#nd_asm'); sel.onchange = () => { if (sel.value === '__new') { const n = prompt('New ASM name'); if (n && n.trim()) { DB.asms.push(n.trim()); sel.innerHTML = asmOptions(n.trim()); } else sel.value = ''; } };
   ACT.nd_save = () => {
     const same = $('#nd_same') ? $('#nd_same').value : '';
     const name = $('#nd_name').value.trim(); if (!name) return toast('Name is needed', true);
     const asm = $('#nd_asm').value; if (!asm && !same) return toast('Choose the ASM first', true);
     if (same) { const o = DB.dists.find(x => x.id === same); (o.ssrNames = o.ssrNames || []); if (meta && meta.name && !o.ssrNames.includes(meta.name)) o.ssrNames.push(meta.name); saveAll(); return closeModal(o); }
+    const B0 = existing ? { phone: d.phone, address: d.address, city: d.city, group: d.group, asm: d.asm, sp: clone((d.spos || [])[0] || {}), fm: clone(d.fm || {}) } : null;
     const nd = Object.assign(d, { name, city: $('#nd_city').value.trim(), address: $('#nd_addr').value.trim(), phone: $('#nd_phone').value.trim(), asm, group: $('#nd_group').value,
       roundTo: +$('#nd_round').value || 100, asmCredit: +$('#nd_asmc').value || 0, smCredit: +$('#nd_smc').value || 0 });
     nd.fm = { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 };
-    nd.spos = $('#nd_spo').value.trim() ? [{ name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 }] : [];
+    nd.spos = $('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : [];
+    if (nd.spos[0]) { if (hasSv($('#nd_group').value) && +$('#nd_pctsv').value > 0) nd.spos[0].pctSv = +$('#nd_pctsv').value; else delete nd.spos[0].pctSv; }
+    if (B0) { // every change is logged so the next Sync sends it to DATAMAN (the old form changed Desk only)
+      const ch = (f, a, b, who) => { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) logEdit(nd, f, b, who || ''); }, sp = nd.spos[0] || {}, w = sp.name || '';
+      ch('d.phone', B0.phone, nd.phone); ch('d.address', B0.address, nd.address); ch('d.city', B0.city, nd.city); ch('d.group', B0.group, nd.group); ch('asm.name', B0.asm, nd.asm);
+      if (nd.spos[0]) { ch('spo.pct', B0.sp.pct || 0, sp.pct || 0, w); ch('spo.fixed', B0.sp.fixed || 0, sp.fixed || 0, w); ch('spo.pctSv', B0.sp.pctSv || 0, sp.pctSv || 0, w); }
+      ch('fm.amount', B0.fm.amount || 0, (nd.fm || {}).amount || 0, ''); ch('fm.name', B0.fm.name || '', (nd.fm || {}).name || '', '');
+    }
     nd.profile = Object.assign(nd.profile || {}, { salesIncludeBonus: $('#nd_inc').checked });
     if (!existing) { nd.id = 'd' + Date.now(); DB.dists.push(nd); }
     saveAll(); closeModal(nd);
