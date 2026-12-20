@@ -1593,7 +1593,8 @@ function buildVoucher(rec) {
   if (d.smCredit) payees.push({ name: s.sm, desig: 'Sales Manager', tag: 'SM', note: d.smCredit });
   if (d.asmCredit) payees.push({ name: shortName(d.asm), desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
   if (d.fm && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
-  (d.spos || []).forEach(p => { const amt = p.fixed ? p.fixed : C.roundTo(sale * (p.pct || 0) / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
+  /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
+  (d.spos || []).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
     sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
@@ -2110,18 +2111,18 @@ function logEdit(d, f, v, who) { // every change made in Desk is recorded with i
   try { const L = DB.edits = DB.edits || []; L.push({ d: d.name, f, v: v == null ? '' : v, who: who || '', at: new Date().toISOString() }); if (L.length > 300) L.splice(0, L.length - 300); } catch (e) { }
 }
 function efSet(d, path, v) { const [a, b, c] = path.split('.'); if (a === 'd') d[b] = v; else if (a === 'asm') { if (b === 'name') d.asm = v; else d.asmPhone = v; } else if (a === 'fm') { d.fm = d.fm || { name: '', amount: 0, phone: '' }; d.fm[b] = v; } else if (a === 'spo') { const p = (d.spos || [])[+b]; if (!p) throw new Error('SPO row not found'); p[c] = v; if (c === 'pct' && v) p.fixed = 0; if (c === 'fixed' && v) p.pct = 0; } }
-const efKind = path => /phone$/i.test(path) || /\.phone$/.test(path) || path === 'asm.phone' ? 'tel' : /(pct|fixed|amount)$/.test(path) ? 'num' : 'text';
+const efKind = path => /phone$/i.test(path) || /\.phone$/.test(path) || path === 'asm.phone' ? 'tel' : /(pct|pctSv|fixed|amount)$/.test(path) ? 'num' : 'text';
 function efField(d, path, label, suffix) {
   const v = EF_GET(d, path), kind = efKind(path), has = kind === 'num' ? +v > 0 : !!String(v == null ? '' : v).trim();
   if (ui.edit && ui.edit.id === d.id && ui.edit.path === path) return `<span class="edf"><label>${label}</label><input id="efi" ${kind === 'num' ? 'type="number" step="any" inputmode="decimal"' : kind === 'tel' ? 'type="tel"' : ''} value="${esc(v == null ? '' : v)}" data-chg="ef" data-id="${d.id}" data-path="${path}"><button class="x" data-act="ef_cancel">&times;</button></span>`;
-  return `<button class="ef ${has ? '' : 'miss'}" data-act="ef_edit" data-id="${d.id}" data-path="${path}"><span class="mut">${label}</span> ${has ? esc(String(v)) + (suffix || '') : '<b>missing</b>'}</button>`;
+  return `<button class="ef ${has || /pctSv$/.test(path) ? '' : 'miss'}" data-act="ef_edit" data-id="${d.id}" data-path="${path}"><span class="mut">${label}</span> ${has ? esc(String(v)) + (suffix || '') : /pctSv$/.test(path) ? '<span class="mut">same as left</span>' : '<b>missing</b>'}</button>`;
 }
 function efMissing(d) { let n = 0; ['d.phone', 'd.address', 'd.city', 'asm.name', 'asm.phone'].forEach(pa => { if (!String(EF_GET(d, pa) || '').trim()) n++; });
   (d.spos || []).forEach((p, i) => { if (!(p.name || '').trim()) n++; if (!(p.phone || '').trim()) n++; if (!(+p.pct > 0 || +p.fixed > 0)) n++; });
   if (d.fm) { if (!(d.fm.name || '').trim()) n++; if (!(d.fm.phone || '').trim()) n++; if (!(+d.fm.amount > 0)) n++; } return n; }
 function efCard(d) {
   const miss = efMissing(d), open = ui.efOpen === d.id || (ui.edit && ui.edit.id === d.id), sel = ((ui.hf || {}).name || []).includes(d.name);
-  const spos = (d.spos || []).map((p, i) => `<div class="efrow"><span class="tag">SPO ${i + 1}</span>${efField(d, 'spo.' + i + '.name', 'Name')}${efField(d, 'spo.' + i + '.phone', 'Contact')}${efField(d, 'spo.' + i + '.address', 'Address')}${p.fixed ? efField(d, 'spo.' + i + '.fixed', 'Salary Rs') : efField(d, 'spo.' + i + '.pct', 'Salary %', '%')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="spo" data-i="${i}">&times;</button></div>`).join('');
+  const spos = (d.spos || []).map((p, i) => `<div class="efrow"><span class="tag">SPO ${i + 1}</span>${efField(d, 'spo.' + i + '.name', 'Name')}${efField(d, 'spo.' + i + '.phone', 'Contact')}${efField(d, 'spo.' + i + '.address', 'Address')}${p.fixed ? efField(d, 'spo.' + i + '.fixed', 'Salary Rs') : efField(d, 'spo.' + i + '.pct', 'Elegant/Excellent %', '%') + efField(d, 'spo.' + i + '.pctSv', 'Sellvis %', '%')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="spo" data-i="${i}">&times;</button></div>`).join('');
   return `<div class="card pn ${open ? 'open' : ''} ${sel ? 'selc' : ''}"><div class="pnrow"><button class="pnh" data-act="ef_sel" data-id="${d.id}"><b>${sel ? '\u2713 ' : ''}${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span> ${miss ? `<span class="tag bad">${miss} missing</span>` : '<span class="tag ok">complete</span>'}</button><button class="pne" data-act="ef_open" data-id="${d.id}">${open ? 'Close' : 'Edit'}</button></div>
     ${open ? `<div class="pnb"><div class="efrow"><span class="tag">Distributor</span>${efField(d, 'd.phone', 'Phone')}${efField(d, 'd.address', 'Address')}${efField(d, 'd.city', 'City')}</div>
     <div class="efrow"><span class="tag">ASM</span>${efField(d, 'asm.name', 'Name')}${efField(d, 'asm.phone', 'Contact')}</div>${spos}
@@ -2386,7 +2387,7 @@ ACT.dc_print = () => { const c = ui.dcinv; if (!c) return false; printDoc('DC vs
 /* ---- distributors ---- */
 function viewDists() {
   const rows = DB.dists.map(d => `<tr><td><b>${esc(d.name)}</b><div class="mut">${esc((d.ssrNames || []).join('; '))}</div></td><td>${esc(d.city || '')}</td><td>${d.asm ? esc(d.asm) : '<span class="tag bad">ASM?</span>'}</td><td>${esc(d.group || '')}</td>
-    <td>${(d.spos || []).map(p => esc(p.name) + (p.pct ? ' ' + p.pct + '%' : p.fixed ? ' Rs ' + fmt(p.fixed) : '')).join(', ')}${d.fm && d.fm.amount ? '<div class="mut">FM ' + esc(d.fm.name) + ' Rs ' + fmt(d.fm.amount) + '</div>' : ''}</td><td class="n">${fmt(d.asmCredit)}</td><td>${esc(d.phone || '')}</td>
+    <td>${(d.spos || []).map(p => esc(p.name) + (p.pct ? ' ' + p.pct + '%' + (+p.pctSv > 0 ? ' (Sellvis ' + p.pctSv + '%)' : '') : p.fixed ? ' Rs ' + fmt(p.fixed) : '')).join(', ')}${d.fm && d.fm.amount ? '<div class="mut">FM ' + esc(d.fm.name) + ' Rs ' + fmt(d.fm.amount) + '</div>' : ''}</td><td class="n">${fmt(d.asmCredit)}</td><td>${esc(d.phone || '')}</td>
     <td class="acts"><button data-act="edit_dist" data-id="${d.id}">Edit</button><button class="x" data-act="d_del" data-id="${d.id}">&times;</button></td></tr>`).join('');
   return `<div class="cfg"><button class="pri" data-act="d_add">+ Add distributor</button><span class="mut">New distributors found in an SSR are added here automatically, after you tell me the ASM.</span></div>
   <table class="t"><thead><tr><th>Distributor</th><th>City</th><th>ASM</th><th>Group</th><th>SPO (salary rule)</th><th>ASM credit note</th><th>Phone</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -2578,6 +2579,7 @@ function syDiff(inbox) {
       scalar(p, 'phone', rp.phone, 'SPO ' + rp.name + ' contact', 'spo.phone', v => { p.phone = v; }, { dn: d.name, who: rp.name }); scalar(p, 'address', rp.address, 'SPO ' + rp.name + ' address', 'spo.address', v => { p.address = v; }, { dn: d.name, who: rp.name });
       const rpay = +rp.pct > 0 ? { k: 'pct', v: +rp.pct } : +rp.fixed > 0 ? { k: 'fixed', v: +rp.fixed } : null, cpay = +p.pct > 0 ? { k: 'pct', v: +p.pct } : +p.fixed > 0 ? { k: 'fixed', v: +p.fixed } : null;
       const pset = () => { if (rpay.k === 'pct') { p.pct = rpay.v; p.fixed = 0; } else { p.fixed = rpay.v; p.pct = 0; } }, lbl = d.name + ': SPO ' + rp.name + ' pay', show = x => x ? (x.k === 'pct' ? x.v + '%' : 'Rs ' + x.v) : '';
+      if (+rp.pctSv > 0) { const cs = +p.pctSv > 0 ? +p.pctSv : 0; if (!cs) add({ k: 'fill', label: d.name + ': SPO ' + rp.name + ' Sellvis %', old: '', val: rp.pctSv + '%', checked: true, set: () => { p.pctSv = +rp.pctSv; } }); else if (cs !== +rp.pctSv && !pend(d.name, 'spo.pctSv')) add({ k: 'diff', label: d.name + ': SPO ' + rp.name + ' Sellvis %', old: cs + '%', val: rp.pctSv + '%', checked: false, dir: 'skip', set: () => { p.pctSv = +rp.pctSv; }, edit: { d: d.name, f: 'spo.pctSv', v: cs, who: rp.name } }); }
       if (rpay && !cpay) add({ k: 'fill', label: lbl, old: '', val: show(rpay), checked: true, set: pset });
       else if (rpay && cpay && (rpay.k !== cpay.k || rpay.v !== cpay.v) && !pend(d.name, 'spo.pct') && !pend(d.name, 'spo.fixed')) add({ k: 'diff', label: lbl, old: show(cpay), val: show(rpay), checked: false, dir: 'skip', set: pset, edit: { d: d.name, f: cpay.k === 'pct' ? 'spo.pct' : 'spo.fixed', v: cpay.v, who: rp.name } });
     });
