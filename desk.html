@@ -1609,10 +1609,10 @@ function buildVoucher(rec) {
   const A = analyzeRec(rec), d = DB.dists.find(x => x.id === rec.distId) || {}, s = DB.settings, sale = A.sale, payees = [];
   if (d.smCredit) payees.push({ name: s.sm, desig: 'Sales Manager', tag: 'SM', note: d.smCredit });
   if (d.asmCredit) payees.push({ name: shortName(d.asm), desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
-  if (d.fm && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
-  (d.more || []).forEach(m => { if (+m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
+  if (d.fm && !d.fm.inactive && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
+  (d.more || []).forEach(m => { if (!m.inactive && +m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
   /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
-  (d.spos || []).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
+  (d.spos || []).filter(p => !p.inactive).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
     sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
@@ -1708,7 +1708,7 @@ ACT.v_edit_hist = el => { const h = DB.vouchers.find(x => x.no === el.dataset.no
 /* ---- SSR and claim reports ---- */
 function distBlock(d, rec) {
   return `<div class="r-kv"><b>Distributor</b><span>${esc(d.name || rec.parsed.meta.name)}</span><b>City</b><span>${esc(d.city || '')}</span><b>Group</b><span>${esc(d.group || '')}</span><b>Address</b><span>${esc(d.address || '')}</span>
-  <b>Phone</b><span>${esc(d.phone || '')}</span><b>SPO</b><span>${esc((d.spos || []).map(p => p.name).join(', '))}</span><b>ASM</b><span>${esc(d.asm || '')}</span><b>Period</b><span>${ddmmyyyy(rec.parsed.meta.from)} to ${ddmmyyyy(rec.parsed.meta.to)}</span></div>`;
+  <b>Phone</b><span>${esc(d.phone || '')}</span><b>SPO</b><span>${esc((d.spos || []).filter(p => !p.inactive).map(p => p.name).join(', '))}</span><b>ASM</b><span>${esc(d.asm || '')}</span><b>Period</b><span>${ddmmyyyy(rec.parsed.meta.from)} to ${ddmmyyyy(rec.parsed.meta.to)}</span></div>`;
 }
 function claimReportHTML(rec, A) {
   const d = DB.dists.find(x => x.id === rec.distId) || {}, s = DB.settings;
@@ -2137,16 +2137,16 @@ function efField(d, path, label, suffix) {
   return `<button class="ef ${has || /pctSv$/.test(path) ? '' : 'miss'}" data-act="ef_edit" data-id="${d.id}" data-path="${path}"><span class="mut">${label}</span> ${has ? esc(String(v)) + (suffix || '') : /pctSv$/.test(path) ? '<span class="mut">same as left</span>' : '<b>missing</b>'}</button>`;
 }
 function efMissing(d) { let n = 0; ['d.phone', 'd.address', 'd.city', 'asm.name', 'asm.phone'].forEach(pa => { if (!String(EF_GET(d, pa) || '').trim()) n++; });
-  (d.spos || []).forEach((p, i) => { if (!(p.name || '').trim()) n++; if (!(p.phone || '').trim()) n++; if (!(+p.pct > 0 || +p.fixed > 0)) n++; });
-  if (d.fm) { if (!(d.fm.name || '').trim()) n++; if (!(d.fm.phone || '').trim()) n++; if (!(+d.fm.amount > 0)) n++; } return n; }
+  (d.spos || []).forEach((p, i) => { if (p.inactive) return; if (!(p.name || '').trim()) n++; if (!(p.phone || '').trim()) n++; if (!(+p.pct > 0 || +p.fixed > 0)) n++; });
+  if (d.fm && !d.fm.inactive) { if (!(d.fm.name || '').trim()) n++; if (!(d.fm.phone || '').trim()) n++; if (!(+d.fm.amount > 0)) n++; } return n; }
 function efCard(d) {
   const miss = efMissing(d), open = ui.efOpen === d.id || (ui.edit && ui.edit.id === d.id), sel = ((ui.hf || {}).name || []).includes(d.name);
-  const spos = (d.spos || []).map((p, i) => `<div class="efrow"><span class="tag">SPO ${i + 1}</span>${efField(d, 'spo.' + i + '.name', 'Name')}${efField(d, 'spo.' + i + '.phone', 'Contact')}${efField(d, 'spo.' + i + '.address', 'Address')}${p.fixed ? efField(d, 'spo.' + i + '.fixed', 'Salary Rs') : efField(d, 'spo.' + i + '.pct', 'Elegant/Excellent %', '%') + efField(d, 'spo.' + i + '.pctSv', 'Sellvis %', '%')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="spo" data-i="${i}">&times;</button></div>`).join('');
-  const cnt = {}, more = (d.more || []).map((m, i) => { cnt[m.role] = (cnt[m.role] || 1) + 1; return `<div class="efrow"><span class="tag">${esc(m.role)} ${cnt[m.role]}</span>${efField(d, 'more.' + i + '.name', 'Name')}${efField(d, 'more.' + i + '.phone', 'Contact')}${efField(d, 'more.' + i + '.amount', 'Fixed Rs')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="more" data-i="${i}">&times;</button></div>`; }).join('');
+  const spos = (d.spos || []).map((p, i) => `<div class="efrow" style="${p.inactive ? 'opacity:.55' : ''}"><span class="tag">SPO ${i + 1}${p.inactive ? ' (inactive)' : ''}</span>${efField(d, 'spo.' + i + '.name', 'Name')}${efField(d, 'spo.' + i + '.phone', 'Contact')}${efField(d, 'spo.' + i + '.address', 'Address')}${p.fixed ? efField(d, 'spo.' + i + '.fixed', 'Salary Rs') : efField(d, 'spo.' + i + '.pct', 'Elegant/Excellent %', '%') + efField(d, 'spo.' + i + '.pctSv', 'Sellvis %', '%')}<button data-act="pn_off" data-id="${d.id}" data-role="spo" data-i="${i}">${p.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="pn_del" data-id="${d.id}" data-role="spo" data-i="${i}">&times;</button></div>`).join('');
+  const cnt = {}, more = (d.more || []).map((m, i) => { cnt[m.role] = (cnt[m.role] || 1) + 1; return `<div class="efrow" style="${m.inactive ? 'opacity:.55' : ''}"><span class="tag">${esc(m.role)} ${cnt[m.role]}${m.inactive ? ' (inactive)' : ''}</span>${efField(d, 'more.' + i + '.name', 'Name')}${efField(d, 'more.' + i + '.phone', 'Contact')}${efField(d, 'more.' + i + '.amount', 'Fixed Rs')}<button data-act="pn_off" data-id="${d.id}" data-role="more" data-i="${i}">${m.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="pn_del" data-id="${d.id}" data-role="more" data-i="${i}">&times;</button></div>`; }).join('');
   return `<div class="card pn ${open ? 'open' : ''} ${sel ? 'selc' : ''}"><div class="pnrow"><button class="pnh" data-act="ef_sel" data-id="${d.id}"><b>${sel ? '\u2713 ' : ''}${esc(d.name)}</b> <span class="mut">${esc(d.city || '')}</span> ${miss ? `<span class="tag bad">${miss} missing</span>` : '<span class="tag ok">complete</span>'}</button><button class="pne" data-act="ef_open" data-id="${d.id}">${open ? 'Close' : 'Edit'}</button></div>
     ${open ? `<div class="pnb"><div class="efrow"><span class="tag">Distributor</span>${efField(d, 'd.phone', 'Phone')}${efField(d, 'd.address', 'Address')}${efField(d, 'd.city', 'City')}</div>
     <div class="efrow"><span class="tag">ASM</span>${efField(d, 'asm.name', 'Name')}${efField(d, 'asm.phone', 'Contact')}</div>${spos}${more}
-    ${d.fm ? `<div class="efrow"><span class="tag">FM</span>${efField(d, 'fm.name', 'Name')}${efField(d, 'fm.phone', 'Contact')}${efField(d, 'fm.amount', 'Pay Rs')}<button class="x" data-act="pn_del" data-id="${d.id}" data-role="fm" data-i="0">&times;</button></div>` : ''}
+    ${d.fm ? `<div class="efrow" style="${d.fm.inactive ? 'opacity:.55' : ''}"><span class="tag">FM${d.fm.inactive ? ' (inactive)' : ''}</span>${efField(d, 'fm.name', 'Name')}${efField(d, 'fm.phone', 'Contact')}${efField(d, 'fm.amount', 'Pay Rs')}<button data-act="pn_off" data-id="${d.id}" data-role="fm" data-i="0">${d.fm.inactive ? 'Reactivate' : 'Deactivate'}</button><button class="x" data-act="pn_del" data-id="${d.id}" data-role="fm" data-i="0">&times;</button></div>` : ''}
     <div class="row"><button data-act="pn_add" data-id="${d.id}" data-role="spo">+ Add SPO</button>${d.fm ? '' : `<button data-act="pn_add" data-id="${d.id}" data-role="fm">+ Add FM</button>`}${['FM', 'ASM', 'SM'].filter(r => r !== 'FM' || d.fm).map(r => `<button data-act="pn_add" data-id="${d.id}" data-role="more" data-r="${r}">+ Add ${r === 'FM' ? 'another ' : ''}${r}</button>`).join('')}</div></div>` : ''}</div>`;
 }
 ACT.ef_sel = el => {
@@ -2240,6 +2240,13 @@ ACT.pn_add = el => {
   if (el.dataset.role === 'more') { (d.more = d.more || []).push({ role: el.dataset.r, name: '', phone: '', amount: 0 }); logEdit(d, 'more.add', el.dataset.r, ''); saveAll(); render(); toast('Row added. Type the name, contact and fixed amount.'); return false; }
   if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
   logEdit(d, el.dataset.role === 'fm' ? 'fm.add' : 'spo.add', '', ''); saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
+};
+ACT.pn_off = el => {
+  const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
+  const r = el.dataset.role, P = r === 'fm' ? d.fm : r === 'more' ? (d.more || [])[+el.dataset.i] : (d.spos || [])[+el.dataset.i]; if (!P) throw new Error('Row not found');
+  const off = !P.inactive; if (off && !confirm('Deactivate ' + (P.name || 'this person') + '? They stay in the record but are left out of new vouchers. You can reactivate later.')) return false;
+  if (off) P.inactive = true; else delete P.inactive;
+  logEdit(d, (r === 'more' ? 'more' : r) + '.active', off ? 0 : 1, P.name || ''); saveAll(); render(); toast((P.name || 'Person') + (off ? ' deactivated (left out of new vouchers)' : ' is active again')); return false;
 };
 ACT.pn_del = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
@@ -2409,7 +2416,7 @@ ACT.dc_print = () => { const c = ui.dcinv; if (!c) return false; printDoc('DC vs
 /* ---- distributors ---- */
 function viewDists() {
   const rows = DB.dists.map(d => `<tr><td><b>${esc(d.name)}</b><div class="mut">${esc((d.ssrNames || []).join('; '))}</div></td><td>${esc(d.city || '')}</td><td>${d.asm ? esc(d.asm) : '<span class="tag bad">ASM?</span>'}</td><td>${esc(d.group || '')}</td>
-    <td>${(d.spos || []).map(p => esc(p.name) + (p.pct ? ' ' + p.pct + '%' + (+p.pctSv > 0 ? ' (Sellvis ' + p.pctSv + '%)' : '') : p.fixed ? ' Rs ' + fmt(p.fixed) : '')).join(', ')}${d.fm && d.fm.amount ? '<div class="mut">FM ' + esc(d.fm.name) + ' Rs ' + fmt(d.fm.amount) + '</div>' : ''}</td><td class="n">${fmt(d.asmCredit)}</td><td>${esc(d.phone || '')}</td>
+    <td>${(d.spos || []).filter(p => !p.inactive).map(p => esc(p.name) + (p.pct ? ' ' + p.pct + '%' + (+p.pctSv > 0 ? ' (Sellvis ' + p.pctSv + '%)' : '') : p.fixed ? ' Rs ' + fmt(p.fixed) : '')).join(', ')}${d.fm && d.fm.amount ? '<div class="mut">FM ' + esc(d.fm.name) + ' Rs ' + fmt(d.fm.amount) + '</div>' : ''}</td><td class="n">${fmt(d.asmCredit)}</td><td>${esc(d.phone || '')}</td>
     <td class="acts"><button data-act="edit_dist" data-id="${d.id}">Edit</button><button class="x" data-act="d_del" data-id="${d.id}">&times;</button></td></tr>`).join('');
   return `<div class="cfg"><button class="pri" data-act="d_add">+ Add distributor</button><span class="mut">New distributors found in an SSR are added here automatically, after you tell me the ASM.</span></div>
   <table class="t"><thead><tr><th>Distributor</th><th>City</th><th>ASM</th><th>Group</th><th>SPO (salary rule)</th><th>ASM credit note</th><th>Phone</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -2424,8 +2431,8 @@ const ROLES = ['SM', 'ASM', 'FM', 'SPO', 'Office'];
 const cvdb = () => new Promise((res, rej) => { const r = indexedDB.open('amsal_desk_cv', 1); r.onupgradeneeded = () => r.result.createObjectStore('cv', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const cvPut = async (id, name, type, buf) => { const d = await cvdb(); return new Promise((res, rej) => { const t = d.transaction('cv', 'readwrite'); t.objectStore('cv').put({ id, name, type, buf }); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
 const cvGet = async id => { const d = await cvdb(); return new Promise((res, rej) => { const q = d.transaction('cv').objectStore('cv').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
-const tmEmpty = () => ({ id: '', name: '', phone: '', email: '', role: 'SPO', zone: 'Bahawalpur', join: '', designation: '', salaryPct: '', incentive: '', address: '', education: '', experience: '', cnic: '', cvName: '', cvSent: false });
-const TM_LABEL = { name: 'Full name', phone: 'Mobile number', email: 'Email', cnic: 'CNIC', address: 'Address', role: 'Role', zone: 'Zone', designation: 'Designation', join: 'Joining date', salaryPct: 'Salary %', incentive: 'Incentive note', education: 'Education', experience: 'Experience' };
+const tmEmpty = () => ({ id: '', name: '', phone: '', email: '', role: 'SPO', zone: 'Bahawalpur', join: '', designation: '', salaryPct: '', incentive: '', address: '', education: '', experience: '', cnic: '', cvName: '', cvSent: false, status: 'Active', statusOn: '', statusWhy: '' });
+const TM_LABEL = { name: 'Full name', phone: 'Mobile number', email: 'Email', cnic: 'CNIC', address: 'Address', role: 'Role', zone: 'Zone', designation: 'Designation', join: 'Joining date', salaryPct: 'Salary %', incentive: 'Incentive note', education: 'Education', experience: 'Experience', status: 'Status', statusOn: 'Date of change', statusWhy: 'Reason' };
 function tmCheck(t, only) { // returns {field: message}; only = one field name to check
   const e = {}, v = k => String(t[k] == null ? '' : t[k]).trim(), want = k => !only || only === k;
   if (want('name') && v('name').length < 3) e.name = 'Enter the full name';
@@ -2442,6 +2449,7 @@ function tmField(t, k, o = {}) {
   const attrs = `id="${id}" data-chg="tm" data-k="${k}" ${err ? 'aria-invalid="true"' : ''} ${dsc ? `aria-describedby="${dsc}"` : ''} ${o.req ? 'aria-required="true"' : ''}`;
   let ctl;
   if (k === 'role') ctl = `<select ${attrs}>${ROLES.map(r => `<option ${t.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  else if (k === 'status') ctl = `<select ${attrs}>${['Active', 'Left', 'Suspended'].map(r => `<option ${(t.status || 'Active') === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
   else if (o.area) ctl = `<textarea rows="${o.area}" ${attrs}>${esc(t[k] || '')}</textarea>`;
   else ctl = `<input type="${o.type || 'text'}" ${o.mode ? `inputmode="${o.mode}"` : ''} ${o.ac ? `autocomplete="${o.ac}"` : ''} value="${esc(t[k] == null ? '' : t[k])}" ${attrs}>`;
   return `<div class="tff ${err ? 'bad' : ''}"><label for="${id}">${TM_LABEL[k]}${o.req ? ' <span class="req" aria-hidden="true">*</span>' : o.opt === false ? '' : ' <span class="opt">(optional)</span>'}${auto ? ' <span class="tag ok">from CV: check</span>' : ''}</label>${hint}${ctl}${err ? `<div class="tfe" id="${id}_e"><b>Error:</b> ${esc(err)}</div>` : ''}</div>`;
@@ -2449,10 +2457,11 @@ function tmField(t, k, o = {}) {
 function viewTeam() {
   DB.team = DB.team || [];
   if (ui.tmMode !== 'form') {
-    const rows = DB.team.map(m => `<tr><td><b>${esc(m.name)}</b><div class="mut">${esc(m.designation || '')}</div></td><td>${esc(m.role)}</td><td>${esc(m.zone || '')}</td><td>${esc(m.phone || '')}</td><td>${esc(m.join || '')}</td>
+    const isAct = m => !m.status || m.status === 'Active', former = DB.team.filter(m => !isAct(m)).length, shown = DB.team.filter(m => ui.tmAll || isAct(m));
+    const rows = shown.map(m => `<tr style="${isAct(m) ? '' : 'opacity:.6'}"><td><b>${esc(m.name)}</b>${isAct(m) ? '' : ` <span class="tag bad">${esc(m.status)}</span>`}<div class="mut">${esc(m.designation || '')}${isAct(m) || !(m.statusOn || m.statusWhy) ? '' : ' \u00B7 ' + esc([m.statusOn, m.statusWhy].filter(Boolean).join(': '))}</div></td><td>${esc(m.role)}</td><td>${esc(m.zone || '')}</td><td>${esc(m.phone || '')}</td><td>${esc(m.join || '')}</td>
       <td>${m.cvName ? `<button data-act="tm_cv" data-id="${m.id}">Open CV</button> <span class="tag ${m.cvSent ? 'ok' : 'bad'}">${m.cvSent ? 'in DATAMAN' : 'not sent'}</span>` : '<span class="tag mut">no CV</span>'}</td>
-      <td class="acts"><button data-act="tm_edit" data-id="${m.id}">Edit</button><button class="x" data-act="tm_del" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">&times;</button></td></tr>`).join('');
-    return `<div class="cfg"><h3 style="margin:0">Team <span class="mut">(${DB.team.length})</span></h3><span class="sp"></span><button class="pri" data-act="tm_new">+ Add team member</button></div>
+      <td class="acts"><button data-act="tm_edit" data-id="${m.id}">Edit</button>${isAct(m) ? `<button data-act="tm_off" data-id="${m.id}">Deactivate</button>` : `<button data-act="tm_on" data-id="${m.id}">Reactivate</button>`}<button class="x" data-act="tm_del" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">&times;</button></td></tr>`).join('');
+    return `<div class="cfg"><h3 style="margin:0">Team <span class="mut">(${DB.team.length - former} active${former ? ', ' + former + ' former' : ''})</span></h3><span class="sp"></span>${former ? `<button data-act="tm_all">${ui.tmAll ? 'Hide former' : 'Show former (' + former + ')'}</button>` : ''}<button class="pri" data-act="tm_new">+ Add team member</button></div>
     <div style="overflow-x:auto"><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Zone</th><th>Phone</th><th>Joined</th><th>CV</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="mut">No one enrolled yet. Tap "Add team member".</td></tr>'}</tbody></table></div>`;
   }
   const t = ui.tm, cv = ui.tmCv, errs = Object.keys(ui.tmErr || {});
@@ -2476,7 +2485,10 @@ function viewTeam() {
       ${tmField(t, 'designation', { hint: 'For example: Senior SPO' })}
       ${tmField(t, 'join', { type: 'date' })}
       ${tmField(t, 'salaryPct', { type: 'number', mode: 'decimal', hint: 'Percent of sales, 0 to 100' })}
-      ${tmField(t, 'incentive', { area: 2 })}</section>
+      ${tmField(t, 'incentive', { area: 2 })}
+      ${tmField(t, 'status', { opt: false, hint: 'Left or Suspended people are hidden from the list and from new vouchers; their history stays.' })}
+      ${tmField(t, 'statusOn', { type: 'date' })}
+      ${tmField(t, 'statusWhy', { area: 2 })}</section>
     <section class="tfs"><h3>3. Background</h3>
       ${tmField(t, 'education', { area: 3 })}
       ${tmField(t, 'experience', { area: 3 })}</section>
@@ -2497,6 +2509,10 @@ ACT.tm_new = () => { ui.tm = tmEmpty(); ui.tmCv = null; ui.tmErr = {}; ui.tmMode
 ACT.tm_back = () => { ui.tmMode = 'list'; ui.tmErr = {}; render(); window.scrollTo(0, 0); return false; };
 ACT.tm_edit = el => { ui.tm = Object.assign(tmEmpty(), clone((DB.team || []).find(m => m.id === el.dataset.id))); ui.tmCv = null; ui.tmErr = {}; ui.tmMode = 'form'; render(); window.scrollTo(0, 0); return false; };
 ACT.tm_jump = el => { const i = document.getElementById('tf_' + el.dataset.k); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } return false; };
+ACT.tm_all = () => { ui.tmAll = !ui.tmAll; render(); return false; };
+function tmSetStatus(id, st, why) { const m = (DB.team || []).find(x => x.id === id); if (!m) throw new Error('Team member not found'); m.status = st; m.statusOn = st === 'Active' ? '' : new Date().toISOString().slice(0, 10); m.statusWhy = st === 'Active' ? '' : (why || ''); saveAll(); render(); return m; }
+ACT.tm_off = el => { const m = (DB.team || []).find(x => x.id === el.dataset.id); if (!m) return false; if (!confirm('Deactivate ' + m.name + '? They will leave the active list and new vouchers. History stays and you can reactivate later.')) return false; const why = prompt('Reason (optional, e.g. resigned, terminated)', '') || ''; tmSetStatus(m.id, 'Left', why); toast(m.name + ' deactivated'); return false; };
+ACT.tm_on = el => { const m = tmSetStatus(el.dataset.id, 'Active'); toast(m.name + ' is active again'); return false; };
 ACT.tm_del = el => { const m = (DB.team || []).find(x => x.id === el.dataset.id); if (m && confirm('Remove ' + m.name + ' from the team list? (A CV already sent to DATAMAN stays there.)')) { DB.team = DB.team.filter(x => x.id !== m.id); saveAll(); render(); toast('Removed ' + m.name); } };
 ACT.tm_cv = async el => { const r = await cvGet(el.dataset.id); if (!r) { toast('The CV file is not on this device (it may be in the DATAMAN cv/ folder).', true); return false; } const u = URL.createObjectURL(new Blob([r.buf], { type: r.type || 'application/octet-stream' })); window.open(u, '_blank'); };
 ACT.tm_save = async () => {
