@@ -118,3 +118,13 @@ test('splitOrderLines: a whole SPO order sent in one line becomes one item per l
   assert.strictEqual(C.splitOrderLines('Instacid 2 ctn Finago 1 ctn'), 'Instacid 2 ctn\nFinago 1 ctn');
   assert.strictEqual(C.splitOrderLines('Finago syp 120 ml 50'), 'Finago syp 120 ml 50');
 });
+
+test('suggestOrder and mergeSpo leave discontinued products out of the order', () => {
+  const p = { name: 'Old Syp 120 ml', g: 'Elegant', dp: 75, disc: true };
+  const S = C.suggestOrder({ rows: [{ prod: p, name: 'Old Syp', sold: 10, closing: 2, bonus: 0 }] });
+  assert.equal(S.lines.length, 0);
+  assert.equal(S.skipped[0].why, 'discontinued');
+  const M = C.mergeSpo(S, [{ p, qty: '20' }]);
+  assert.equal(M.lines.length, 0);
+  assert.equal(M.unmatched.length, 1);
+});

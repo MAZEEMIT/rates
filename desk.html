@@ -786,6 +786,7 @@ C.suggestOrder = function (A) {
       if (near.length === 1) { p = near[0]; note = 'name matched by rate'; } else note = 'name unsure, check';
     }
     if (!p) { if (x.sold > 0 || x.bonus > 0) skipped.push({ name: x.name, why: 'not in price list' }); return; }
+    if (p.disc) { if (x.sold > 0 || x.bonus > 0) skipped.push({ name: p.name, why: 'discontinued' }); return; }
     if (p.dp == null) { if (x.sold > 0 || x.bonus > 0) skipped.push({ name: p.name, why: 'not available (no DP)' }); return; }
     if (/CALCIUM-C/i.test(p.name)) return;
     const b = by[p.name] || (by[p.name] = { p, sold: 0, closing: 0, bonus: 0, gap: 0, noScheme: false, notes: [] }); if (note && !b.notes.includes(note)) b.notes.push(note); b.rows = (b.rows || 0) + 1; if (b.p === p && order.indexOf(p.name) < 0) order.push(p.name);
@@ -814,7 +815,7 @@ C.mergeSpo = function (S, items) {
   const lines = S.lines.map(mk), sellvis = S.sellvis.map(mk);
   const num = q => String(q || '').match(/\d+/g) ? String(q).match(/\d+/g).reduce((a, x) => a + (+x), 0) : 0;
   const spoQ = {}, spoG = {};
-  items.forEach(it => { if (!it.p || it.status === 'unavailable' || it.status === 'review') { unmatched.push(it); return; } const n = it.p.name; spoQ[n] = (spoQ[n] || 0) + num(it.qty); spoG[n] = it.p.g; });
+  items.forEach(it => { if (!it.p || it.p.disc || it.status === 'unavailable' || it.status === 'review') { unmatched.push(it); return; } const n = it.p.name; spoQ[n] = (spoQ[n] || 0) + num(it.qty); spoG[n] = it.p.g; });
   Object.keys(spoQ).forEach(n => {
     const q = spoQ[n], g = spoG[n], inf = info[n];
     let l = lines.find(x => x.name === n) || sellvis.find(x => x.name === n);
@@ -1378,7 +1379,7 @@ async function newDistModal(meta, existing) {
   const fillPrimary = () => { drawPanel(null); return; const sp = (d.spos || [])[0] || { name: '', pct: 0, fixed: 0 }; $('#nd_spo').value = sp.name || ''; $('#nd_pct').value = sp.pct || 0; $('#nd_fixed').value = sp.fixed || 0; $('#nd_pctsv').value = +sp.pctSv > 0 ? sp.pctSv : ''; $('#nd_fmn').value = (d.fm && d.fm.name) || ''; $('#nd_fma').value = (d.fm && d.fm.amount) || 0; };
   if (existing) {
     drawTeam();
-    ACT.nd_add = el => { const r = el.dataset.r, nm = (prompt('Name of the new ' + r) || '').trim(); if (!nm) return false;
+    ACT.nd_add = el => { const r = el.dataset.r, raw = prompt('Name of the new ' + r + ' (blank = ' + r + ')'); if (raw === null) return false; const nm = raw.trim() || r;
       if (r === 'SPO') { const pc = (prompt('SPO salary % of sale for ' + nm + ' (e.g. 20). Leave blank for a fixed amount') || '').trim(); let fx = 0; if (!pc) fx = +(prompt('Fixed amount Rs for ' + nm) || 0) || 0;
         (d.spos = d.spos || []).push({ name: nm, pct: +pc || 0, fixed: fx, phone: '' }); logEdit(d, 'spo.add', '', nm); if (+pc > 0) logEdit(d, 'spo.pct', +pc, nm); if (fx) logEdit(d, 'spo.fixed', fx, nm); }
       else { const am = +(prompt('Fixed credit note Rs for ' + nm + ' (0 if typed each month)') || 0) || 0;
@@ -1409,9 +1410,9 @@ async function newDistModal(meta, existing) {
     const B0 = existing ? { mgr: d.manager || '', mgrp: d.managerPhone || '', phone: d.phone, address: d.address, city: d.city, group: d.group, asm: d.asm, sp: clone((d.spos || [])[0] || {}), fm: clone(d.fm || {}) } : null;
     const nd = Object.assign(d, { name, city: $('#nd_city').value.trim(), address: $('#nd_addr').value.trim(), phone: $('#nd_phone').value.trim(), asm, group: $('#nd_group').value,
       manager: $('#nd_mgr').value.trim(), managerPhone: $('#nd_mgrp').value.trim(), roundTo: +$('#nd_round').value || 100, asmCredit: +$('#nd_asmc').value || 0, smCredit: +$('#nd_smc').value || 0 });
-    if (!existing) nd.fm = (!$('#nd_fmn').value.trim() && !(+$('#nd_fma').value)) ? null : Object.assign({}, d.fm || {}, { name: $('#nd_fmn').value.trim(), amount: +$('#nd_fma').value || 0 });
+    if (!existing) nd.fm = (!$('#nd_fmn').value.trim() && !(+$('#nd_fma').value)) ? null : Object.assign({}, d.fm || {}, { name: $('#nd_fmn').value.trim() || 'FM', amount: +$('#nd_fma').value || 0 });
     const restSpos = (d.spos || []).slice(1);
-    if (!existing) nd.spos = ($('#nd_spo').value.trim() ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim(), pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : []).concat(restSpos);
+    if (!existing) nd.spos = ($('#nd_spo').value.trim() || +$('#nd_pct').value || +$('#nd_fixed').value ? [Object.assign({}, (d.spos || [])[0] || {}, { name: $('#nd_spo').value.trim() || 'SPO', pct: +$('#nd_pct').value || 0, fixed: +$('#nd_fixed').value || 0 })] : []).concat(restSpos);
     if (!existing && nd.spos[0]) { if (hasSv($('#nd_group').value) && +$('#nd_pctsv').value > 0) nd.spos[0].pctSv = +$('#nd_pctsv').value; else delete nd.spos[0].pctSv; }
     if (B0) { // every change is logged so the next Sync sends it to DATAMAN (the old form changed Desk only)
       const ch = (f, a, b, who) => { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) logEdit(nd, f, b, who || ''); }, sp = nd.spos[0] || {}, w = sp.name || '';
@@ -1738,12 +1739,12 @@ function issue(v) {
 }
 function buildVoucher(rec) {
   const A = analyzeRec(rec), d = DB.dists.find(x => x.id === rec.distId) || {}, s = DB.settings, sale = A.sale, payees = [];
-  if (d.smCredit) payees.push({ name: s.sm, desig: 'Sales Manager', tag: 'SM', note: d.smCredit });
-  if (d.asmCredit) payees.push({ name: shortName(d.asm), desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
-  if (d.fm && !d.fm.inactive && +d.fm.amount) payees.push({ name: d.fm.name || 'Field Manager', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
+  if (d.smCredit) payees.push({ name: s.sm || 'SM', desig: 'Sales Manager', tag: 'SM', note: d.smCredit });
+  if (d.asmCredit) payees.push({ name: shortName(d.asm) || 'ASM', desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
+  if (d.fm && !d.fm.inactive && +d.fm.amount) payees.push({ name: d.fm.name || 'FM', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
   (d.more || []).forEach(m => { if (!m.inactive && +m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
   /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
-  (d.spos || []).filter(p => !p.inactive).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name, desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
+  (d.spos || []).filter(p => !p.inactive).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name || 'SPO', desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
     sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
@@ -2102,7 +2103,7 @@ function viewSugg() {
     return `<tr><th colspan="${S.merged ? 8 : 7}">${g}</th></tr>` + a.map(x => { const i = S.lines.indexOf(x);
       const nt = x.flags.concat(S.merged && x.why ? [x.why] : []); return `<tr><td>${esc(x.name)}${nt.length ? `<div class="mut">${esc(nt.join('; '))}</div>` : ''}</td><td class="n">${x.sold}</td><td class="n">${x.closing}</td><td class="n">${x.bonus || ''}</td><td class="n">${x.sug}</td>${S.merged ? `<td class="n">${x.spo == null ? '' : x.spo}${x.spo != null && x.qty !== x.spo ? ` <button class="x" data-act="sg_usespo" data-i="${i}">use</button>` : ''}</td>` : ''}<td><input type="number" min="0" value="${x.qty}" data-chg="sgqty" data-i="${i}" style="width:72px"></td><td><button class="x" data-act="sg_del" data-i="${i}">&times;</button></td></tr>`; }).join(''); }).join('');
   const sv = S.sellvis.length ? `<p class="mut"><b>Sellvis ${S.merged ? '(separate order)' : 'needed (not in order)'}:</b> ${S.sellvis.map(x => esc(x.name) + ' = ' + x.qty).join(', ')}</p>` : '';
-  const um = (S.unmatched || []).length ? `<p class="mut"><b>SPO lines not matched (check):</b> ${S.unmatched.map(x => esc(x.raw)).join('; ')}</p>` : '';
+  const um = (S.unmatched || []).length ? `<p class="mut"><b>SPO lines not ordered (not matched or discontinued, check):</b> ${S.unmatched.map(x => esc(x.raw)).join('; ')}</p>` : '';
   const sk = S.skipped.length ? `<p class="mut"><b>Left out:</b> ${S.skipped.map(x => esc(x.name) + ' (' + x.why + ')').join(', ')}</p>` : '';
   return `<div class="card">${head}<p class="mut">DRAFT with suggested numbers. Regular item: closing at or above sold = sold qty; closing below sold = sold +10%, rounded up to the next 10. Bonus items: that plus the bonus qty. Change any number, remove a line with &times;, then press Final order.</p>
     <table class="t sm"><thead><tr><th>Product</th><th class="n">Sold</th><th class="n">Closing</th><th class="n">Bonus</th><th class="n">Suggested</th>${S.merged ? '<th class="n">SPO</th>' : ''}<th>Order qty</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8">Nothing to order from this SSR.</td></tr>'}</tbody></table>${sv}${um}${sk}
