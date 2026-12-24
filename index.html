@@ -257,10 +257,11 @@ function ghd(g,kind){var o=G[g];return '<div class="ghd"><img src="'+o.logo+'" a
 function h2(g,withLogo){return '<h2>'+(withLogo?'<img class="gl" src="'+G[g].logo+'" alt="">':'')+esc(G[g].name)+'</h2>'}
 function priceTable(g,rows,showTitle){
   var f=rows.filter(match), h="";
+  if(printing)f=f.filter(function(r){return !r[6]}); // discontinued products are never printed or exported
   if(!f.length)return "";
   f.forEach(function(r){
     var c=(typeof r[5]==="string")?esc(r[5]):'<span class="na">pending</span>';
-    var ri=rows.indexOf(r), ie=editing&&!printing, an=PARR.filter(function(n){return MD[month][n]===rows})[0];
+    var ri=printing?f.indexOf(r):rows.indexOf(r), ie=editing&&!printing, an=PARR.filter(function(n){return MD[month][n]===rows})[0];
     var mrpC=ie?'<input class="ed" inputmode="decimal" data-k="p" data-a="'+an+'" data-i="'+ri+'" data-f="mrp" value="'+(r[2]==null?'':r[2])+'" aria-label="MRP">':rsf(r[2]);
     var dpC=ie?'<input class="ed" inputmode="decimal" data-k="p" data-a="'+an+'" data-i="'+ri+'" data-f="dp" value="'+(r[3]==null?'':r[3])+'" aria-label="DP">':rsf(r[3]);
     var bx=ie?bonusInfo(an,r)+markCtl(an,ri,r[7]):"";
@@ -275,9 +276,10 @@ function priceGroup(g){
 }
 function bonusList(g,rows){
   var f=rows.filter(match), h="";
+  if(printing){ var gone={}; PARR.forEach(function(n){(MD[month][n]||[]).forEach(function(p){if(p[6])gone[p[0]+T+p[1]]=1})}); f=f.filter(function(r){return !gone[r[0]+T+r[1]]}); }
   if(!f.length)return "";
   f.forEach(function(r){
-    var hl=r[6]?' hl':'', ri=rows.indexOf(r), ie=editing&&!printing, ba=BOF[g==="el"?"EL":g==="ex"?"EXM":"SF"];
+    var hl=r[6]?' hl':'', ri=printing?f.indexOf(r):rows.indexOf(r), ie=editing&&!printing, ba=BOF[g==="el"?"EL":g==="ex"?"EXM":"SF"];
     var ia=function(f,v,c){return '<input class="ed'+(c||"")+'" inputmode="decimal" data-k="b" data-a="'+ba+'" data-i="'+ri+'" data-f="'+f+'" value="'+v+'" aria-label="'+f+'">'};
     h+='<tr class="'+(r[7]?'mk-'+r[7]:'')+'"><td class="sr">'+(ri+1)+'</td><td class="name">'+esc(r[0])+(ie?markCtl(ba,ri,r[7])+'<button type="button" class="mini x" data-db="'+ba+':'+ri+'" title="Remove this bonus line">&times;</button>':'')+'</td><td>'+esc(r[1])+'</td><td class="n rs">'+(ie?ia("tp",r[2]):'Rs. '+fmt(r[2]))+'</td><td class="n'+hl+'">'+(ie?ia("n",r[3]," xs")+' + '+ia("m",r[4]," xs"):r[3]+' + '+r[4])+'</td><td class="n rs after'+hl+'">Rs. '+fmt(r[5])+'</td></tr>';
   });
