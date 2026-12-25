@@ -851,7 +851,9 @@ C.analyze = function (ssr, ctx) {
     return x;
   });
   // bonus
-  const secG = x => ssr.layout !== 'groupsheet' || !x.section ? '' : /SELL/.test(x.section) ? 'Sellvis' : /EXC/.test(x.section) ? 'Excellent' : 'Elegant';
+  // wrong group stays in the SSR section for every distributor (Azeem 2026-12-25); open headings such as MILLENIUM keep the list group
+  const secG = x => { const t = String(x.section || '').toUpperCase(); if (!t) return ''; if (/SELL/.test(t)) return 'Sellvis'; if (/EXCEL|\bEXC\b/.test(t)) return 'Excellent'; return ssr.layout === 'groupsheet' || /ELEGAN/.test(t) ? 'Elegant' : ''; };
+  rows.forEach(x => { x.calcG = secG(x) || (x.prod && x.prod.g) || ''; });
   const bonusRows = [];
   const byGroup = {}; GROUPS.forEach(g => byGroup[g] = { valid: 0, excess: 0, discPct: disc[g], disc: 0, net: 0, units: 0, validUnits: 0, excessUnits: 0 });
   let rowSum = 0, rowQty = 0, negCount = 0;
@@ -1086,9 +1088,10 @@ C.distCheck = function (AD, name) { // is this distributor in the database list?
 /* ---------- payment account printed on the voucher (Azeem 2026-12-11) ---------- */
 C.BANK_LIMIT = 50000;
 C.BANKS = {
-  company: { title: 'BEON LIFE HEALTH CARE', bank: 'Allied Bank', acc: '02410010136507440011', iban: 'PK16ABPA0010136507440011' },
-  personal: { title: 'Hafiz Ghulam Ahsan', bank: 'Meezan Bank', acc: '11670108534439', iban: '' }
+  company: { title: 'BEON LIFE HEALTH CARE', bank: 'Allied Bank', acc: '', iban: '' },
+  personal: { title: 'Hafiz Ghulam Ahsan', bank: 'Meezan Bank', acc: '', iban: '' }
 };
+// account numbers are never in this file: typed in Settings and kept on this device only (never in backups or sync)
 C.bankFor = (net, limit) => (+net <= (limit || C.BANK_LIMIT) ? C.BANKS.company : C.BANKS.personal); // 50,000 or less: company account; above: Hafiz Ghulam Ahsan
 
 /* ---------- CV reading (Team tab): pull what we can from CV text; the user reviews every field ---------- */
@@ -1326,7 +1329,7 @@ function asmOptions(sel) {
 }
 async function newDistModal(meta, existing) {
   const d = existing || { name: titleCase(meta.name || ''), ssrNames: meta.name ? [meta.name] : [], city: '', address: titleCase(meta.address || ''), phone: meta.phone || '', asm: '', group: '', spos: [{ name: '', pct: 0, fixed: 0 }], roundTo: 100, asmCredit: 0, smCredit: 0, approver: true, profile: {} };
-  const spo = (d.spos && d.spos[0]) || { name: '', pct: 0, fixed: 0 };
+  const spo = (d.spos && d.spos[0]) || { name: '', pct: 20, fixed: 0 };
   const others = DB.dists.filter(x => x.id !== d.id);
   const html = `<h3>${existing ? 'Edit distributor' : 'New distributor found in SSR'}</h3>
   ${existing ? '' : `<p class="mut">This distributor is not in the list yet. Fill in the details and tell me which ASM it belongs to. Or pick an existing distributor if this is the same one under a different spelling.</p>
@@ -1380,7 +1383,7 @@ async function newDistModal(meta, existing) {
   if (existing) {
     drawTeam();
     ACT.nd_add = el => { const r = el.dataset.r, raw = prompt('Name of the new ' + r + ' (blank = ' + r + ')'); if (raw === null) return false; const nm = raw.trim() || r;
-      if (r === 'SPO') { const pc = (prompt('SPO salary % of sale for ' + nm + ' (e.g. 20). Leave blank for a fixed amount') || '').trim(); let fx = 0; if (!pc) fx = +(prompt('Fixed amount Rs for ' + nm) || 0) || 0;
+      if (r === 'SPO') { const pc = (prompt('SPO salary % of sale for ' + nm + ' (20 is the standard). Clear it for a fixed amount', '20') || '').trim(); let fx = 0; if (!pc) fx = +(prompt('Fixed amount Rs for ' + nm) || 0) || 0;
         (d.spos = d.spos || []).push({ name: nm, pct: +pc || 0, fixed: fx, phone: '' }); logEdit(d, 'spo.add', '', nm); if (+pc > 0) logEdit(d, 'spo.pct', +pc, nm); if (fx) logEdit(d, 'spo.fixed', fx, nm); }
       else { const am = +(prompt('Fixed credit note Rs for ' + nm + ' (0 if typed each month)') || 0) || 0;
         if (r === 'FM' && !(d.fm && (d.fm.name || d.fm.amount))) { d.fm = { name: nm, amount: am, phone: '' }; logEdit(d, 'fm.add', '', nm); logEdit(d, 'fm.name', nm, ''); if (am) logEdit(d, 'fm.amount', am, ''); }
@@ -1549,6 +1552,9 @@ function claimMath(A) {
 
 /* ===== AMSAL Desk UI part B: shell, events, vouchers, reports, printing ===== */
 const ACT = {}, CHG = {};
+const KEY_BANK = 'amsal_bank_v1';
+try { const b = JSON.parse(localStorage.getItem(KEY_BANK) || '{}'); ['company', 'personal'].forEach(k => Object.assign(C.BANKS[k], b[k] || {})); } catch (e) {}
+CHG.bank = el => { const [k, f] = el.dataset.k.split('.'); C.BANKS[k][f] = el.value.trim(); try { localStorage.setItem(KEY_BANK, JSON.stringify({ company: { acc: C.BANKS.company.acc, iban: C.BANKS.company.iban }, personal: { acc: C.BANKS.personal.acc, iban: C.BANKS.personal.iban } })); } catch (e) {} render(); };
 const NAV = [['panel', 'Home'], ['compare', 'Compare'], ['ssr', 'SSR check'], ['dcinv', 'DC vs INV'], ['vouchers', 'Vouchers'], ['price', 'Price list & bonus'], ['calc', 'Bonus calculator'], ['orders', 'Orders'], ['dists', 'Distributors'], ['team', 'Team'], ['backup', 'Backup & sync'], ['settings', 'Settings']];
 
 const NAV_GROUPS = [['Daily work', ['panel', 'ssr', 'vouchers', 'orders']], ['Check', ['compare', 'dcinv']], ['Records', ['price', 'calc', 'dists', 'team']], ['System', ['backup', 'settings']]];
@@ -1743,10 +1749,10 @@ function buildVoucher(rec) {
   if (d.asmCredit) payees.push({ name: shortName(d.asm) || 'ASM', desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
   if (d.fm && !d.fm.inactive && +d.fm.amount) payees.push({ name: d.fm.name || 'FM', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
   (d.more || []).forEach(m => { if (!m.inactive && +m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
-  /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
+  /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.calcG === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
   (d.spos || []).filter(p => !p.inactive).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name || 'SPO', desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
-    sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
+    sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.calcG === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
 }
 const neg = (n, d = 0) => n < 0 ? '(' + fmt(-n, d) + ')' : fmt(n, d);
@@ -1777,7 +1783,7 @@ function voucherHTML(v, forPrint) {
   <div class="r-l"><span>Less credit notes (total, paid to the people listed above)</span><span>${neg(-c.credit)}</span></div>
   <div class="r-net"><span>NET PAYABLE BY DISTRIBUTOR (Rs)</span><span>${fmt(c.net, 2)}</span></div>
   <div class="r-words">In words: ${esc(C.words(c.net))}</div>
-  ${!forPrint ? '<div class="r-box r-small" style="margin-top:10px">Payment account is added to the printed voucher only.</div>' : (b => `<div class="r-box" style="margin-top:10px;border-width:2px"><b>PAYMENT ACCOUNT</b> <span class="r-small">(deposit the net payable amount only in this account; do not send money to any other account)</span><div style="margin-top:4px">Account title: <b>${esc(b.title)}</b> &nbsp;·&nbsp; Bank: <b>${esc(b.bank)}</b></div><div>Account no.: <b>${esc(b.acc)}</b>${b.iban ? ' &nbsp;·&nbsp; IBAN: <b>' + esc(b.iban) + '</b>' : ''}</div></div>`)(C.bankFor(c.net))}
+  ${!forPrint ? '<div class="r-box r-small" style="margin-top:10px">Payment account is added to the printed voucher only.</div>' : (b => `<div class="r-box" style="margin-top:10px;border-width:2px"><b>PAYMENT ACCOUNT</b> <span class="r-small">(deposit the net payable amount only in this account; do not send money to any other account)</span><div style="margin-top:4px">Account title: <b>${esc(b.title)}</b> &nbsp;·&nbsp; Bank: <b>${esc(b.bank)}</b></div><div>Account no.: <b>${b.acc ? esc(b.acc) : 'NOT SET (add it in Settings)'}</b>${b.iban ? ' &nbsp;·&nbsp; IBAN: <b>' + esc(b.iban) + '</b>' : ''}</div></div>`)(C.bankFor(c.net))}
   <div class="r-band" style="background:none;color:#666;font-size:9px;margin-top:22px">PAYEES: NAME, DESIGNATION AND SIGNATURE</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px"><div>${sign}</div>
   <div><div class="r-sign" style="display:block;margin:0"><div class="ln" style="margin-top:30px">Distributor signature</div>
@@ -2377,7 +2383,7 @@ ACT.pn_open = el => { ui.pnOpen = ui.pnOpen === el.dataset.id ? null : el.datase
 ACT.pn_add = el => {
   const d = DB.dists.find(x => x.id === el.dataset.id); if (!d) throw new Error('distributor not found');
   if (el.dataset.role === 'more') { (d.more = d.more || []).push({ role: el.dataset.r, name: '', phone: '', amount: 0 }); logEdit(d, 'more.add', el.dataset.r, ''); saveAll(); render(); toast('Row added. Type the name, contact and fixed amount.'); return false; }
-  if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 0, fixed: 0, phone: '' });
+  if (el.dataset.role === 'fm') { if (d.fm) throw new Error('FM already exists'); d.fm = { name: '', amount: 0, phone: '' }; } else (d.spos = d.spos || []).push({ name: '', pct: 20, fixed: 0, phone: '' });
   logEdit(d, el.dataset.role === 'fm' ? 'fm.add' : 'spo.add', '', ''); saveAll(); render(); toast('Row added. Type the name and contact.'); return false;
 };
 ACT.pn_off = el => {
@@ -2680,6 +2686,7 @@ function viewSettings() {
     <label>Prepared by (default)${f('prepared', s.prepared)}</label><label>Prepared by title${f('preparedTitle', s.preparedTitle)}</label>
     <label>Next voucher number<input type="number" value="${DB.voucherSeq}" data-chg="set" data-k="voucherSeq"></label><label>Voucher year<input type="number" value="${DB.voucherYear || new Date().getFullYear()}" data-chg="set" data-k="voucherYear"></label>
     <label>ASM list (comma separated)<input value="${esc(DB.asms.join(', '))}" data-chg="set" data-k="asms"></label></div>
+  <h3>Payment accounts</h3><p class="mut">Printed on vouchers. Kept on this device only: never in backups, sync or the website.</p><div class="grid2 sets">${[['company.acc', 'Company account no. (net up to 50,000)'], ['company.iban', 'Company IBAN'], ['personal.acc', 'Second account no. (net above 50,000)'], ['personal.iban', 'Second IBAN (optional)']].map(([k, l]) => `<label>${l}<input value="${esc(C.BANKS[k.split('.')[0]][k.split('.')[1]])}" data-chg="bank" data-k="${k}"></label>`).join('')}</div>
   <h3>Backup</h3><p class="mut">Everything is saved in this browser only. Make a backup file now and then, and before you clear browser data or change computer.</p>
   <div class="row"><button class="pri" data-act="s_export">Download backup</button><label class="btn">Restore from backup<input type="file" id="restore" accept=".json" hidden data-chg="restore"></label><button class="x" data-act="s_reset">Reset everything to factory data</button></div>
   <p class="mut">Voucher numbers issued: ${DB.vouchers.length}. SSRs held: ${SSRS.length}. Price list months: ${Object.keys(DB.price).map(ymLabel).join(', ')}.</p><p class="mut">Backup status and Sync with DATAMAN are on the <b>Backup &amp; sync</b> tab.</p>`;
