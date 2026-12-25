@@ -851,9 +851,8 @@ C.analyze = function (ssr, ctx) {
     return x;
   });
   // bonus
-  // wrong group stays in the SSR section for every distributor (Azeem 2026-12-25); open headings such as MILLENIUM keep the list group
+  // section heading is only used to call out a wrong group; the maths uses the price list group (Azeem 2026-12-25 evening)
   const secG = x => { const t = String(x.section || '').toUpperCase(); if (!t) return ''; if (/SELL/.test(t)) return 'Sellvis'; if (/EXCEL|\bEXC\b/.test(t)) return 'Excellent'; return ssr.layout === 'groupsheet' || /ELEGAN/.test(t) ? 'Elegant' : ''; };
-  rows.forEach(x => { x.calcG = secG(x) || (x.prod && x.prod.g) || ''; });
   const bonusRows = [];
   const byGroup = {}; GROUPS.forEach(g => byGroup[g] = { valid: 0, excess: 0, discPct: disc[g], disc: 0, net: 0, units: 0, validUnits: 0, excessUnits: 0 });
   let rowSum = 0, rowQty = 0, negCount = 0;
@@ -885,7 +884,6 @@ C.analyze = function (ssr, ctx) {
       b.status = 'notInScheme';
       b.unknown = !x.prod;
     }
-    if (secG(x)) b.group = secG(x);
     bonusRows.push(b);
     const g = byGroup[b.group] || (byGroup[b.group] = { valid: 0, excess: 0, discPct: 0.12, disc: 0, net: 0 });
     g.valid += b.validValue; g.excess += b.excessValue; g.units += b.claimed; g.validUnits += b.valid; g.excessUnits += b.excess;
@@ -905,7 +903,7 @@ C.analyze = function (ssr, ctx) {
     const hasData = x.opening || x.purchase || x.sales || x.closing || x.bonus;
     if (!x.prod) { if (hasData && x.map.via !== 'disc') nameIssues.push({ x, kind: 'notFound', text: 'Not found in price list' + (x.map.cands.length ? ' (closest: ' + x.map.cands[0].name + ')' : '') }); return; }
     if (x.map.via === 'ambiguous' && !x.ov.product) nameIssues.push({ x, kind: 'ambiguous', text: 'Could be ' + x.map.cands.map(c => c.name).join(' or ') });
-    if (hasData && secG(x) && x.prod.g !== secG(x)) nameIssues.push({ x, kind: 'group', text: 'Listed under ' + secG(x) + ' in the SSR, belongs to ' + x.prod.g + ': please change its group' });
+    if (hasData && secG(x) && x.prod.g !== secG(x)) nameIssues.push({ x, kind: 'group', text: 'Listed under ' + secG(x) + ' in the SSR, belongs to ' + x.prod.g + ': counted under ' + x.prod.g + ', please move it' });
     if (hasData) (byProd[x.prod.name] = byProd[x.prod.name] || []).push(x);
     const sz = (r => (r.match(/\d+\s*(ML|GM|MG)/g) || []).map(s => s.replace(/\s/g, '')))(x.name.toUpperCase());
     const pz = (x.prod.name.toUpperCase().match(/\d+\s*(ML|GM|MG)/g) || []).map(s => s.replace(/\s/g, ''));
@@ -960,6 +958,8 @@ C.draftMessage = function (dist, A, ym) {
     L.push(''); L.push('4. Stock does not balance (opening + purchase - sales - bonus = closing) on ' + A.gaps.length + ' products, ' + A.gapUnits + ' units in total. Biggest:');
     A.gaps.slice().sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).slice(0, 8).forEach(x => L.push('- ' + x.name + ': gap ' + x.gap));
   }
+  const wg = A.nameIssues.filter(n => n.kind === 'group');
+  if (wg.length) { L.push(''); L.push('Products under the wrong group:'); wg.forEach(n => L.push('- ' + n.x.name + ': ' + n.text)); }
   if (A.negs.length) { L.push(''); L.push('5. Negative stock:'); A.negs.slice(0, 10).forEach(x => L.push('- ' + x.name + ': ' + x.closing)); }
   L.push(''); L.push('Regards, M. Azeem (ASM)');
   return L.join('\n');
@@ -1569,6 +1569,7 @@ const ICON = (() => { const i = d => `<svg viewBox="0 0 24 24" width="20" height
   more: i('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>') }; })();
 function render() {
   const app = $('#app'); if (!app) return;
+  DB.dists.forEach(d => (d.spos || []).forEach(p => { if (!+p.pct && !+p.fixed) p.pct = 20; })); // every SPO starts at 20% (Azeem 2026-12-25)
   if (ui.tab === 'compare' && SSRS.length < 2) ui.tab = 'ssr';
   if (ui.tab === 'panel' && !SSRS.length) ui.tab = 'ssr'; // Home is active only when at least one SSR is added
   const views = { panel: viewPanel, compare: viewCompare, ssr: viewSSR, dcinv: viewDcInv, vouchers: viewVouchers, price: viewPrice, calc: viewCalc, orders: viewOrders, dists: viewDists, team: viewTeam, backup: viewBackup, settings: viewSettings };
@@ -1749,10 +1750,10 @@ function buildVoucher(rec) {
   if (d.asmCredit) payees.push({ name: shortName(d.asm) || 'ASM', desig: 'Area Sales Manager', tag: 'ASM', note: d.asmCredit });
   if (d.fm && !d.fm.inactive && +d.fm.amount) payees.push({ name: d.fm.name || 'FM', desig: 'Field Manager', tag: 'FM', note: +d.fm.amount });
   (d.more || []).forEach(m => { if (!m.inactive && +m.amount) payees.push({ name: m.name || m.role, desig: { SM: 'Sales Manager', ASM: 'Area Sales Manager', FM: 'Field Manager' }[m.role] || m.role, tag: m.role, note: +m.amount, base: +m.amount, inc: 0 }); });
-  /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.calcG === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
-  (d.spos || []).filter(p => !p.inactive).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name || 'SPO', desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
+  /* Sellvis sale uses the Sellvis %; blank means the same % as the rest */ const svSale = Math.min(C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sale);
+  (d.spos || []).filter(p => !p.inactive).map(p => (+p.pct || +p.fixed) ? p : Object.assign({}, p, { pct: 20 })).forEach(p => { const pSv = +p.pctSv > 0 ? +p.pctSv : (p.pct || 0), amt = p.fixed ? p.fixed : C.roundTo((sale - svSale) * (p.pct || 0) / 100 + svSale * pSv / 100, d.roundTo || 100); if (amt) payees.push({ name: p.name || 'SPO', desig: 'Sales Promotion Officer', tag: 'SPO', note: amt }); });
   return { recId: rec.id, distId: d.id, no: '', distributor: d.name || rec.parsed.meta.name, city: d.city || '', from: ddmmyyyy(rec.parsed.meta.from), to: ddmmyyyy(rec.parsed.meta.to), ym: rec.ym,
-    sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.calcG === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
+    sale, discPct: s.discElegant / 100, sellvisSale: C.r2(A.rows.filter(x => x.prod && x.prod.g === 'Sellvis').reduce((a, x) => a + (x.netVal || 0), 0)), sellvisPct: s.discSellvis / 100, bilty: 0, bonus: Math.floor(A.finalClaim), others: [{ description: '', amount: 0 }, { description: '', amount: 0 }], instMonthly: 0, instSpoPct: 0.5, instPayee: -1, payees,
     prepared: { name: s.prepared, title: s.preparedTitle }, approved: d.approver === false ? null : { name: s.sm, title: s.smTitle } };
 }
 const neg = (n, d = 0) => n < 0 ? '(' + fmt(-n, d) + ')' : fmt(n, d);
@@ -1783,7 +1784,7 @@ function voucherHTML(v, forPrint) {
   <div class="r-l"><span>Less credit notes (total, paid to the people listed above)</span><span>${neg(-c.credit)}</span></div>
   <div class="r-net"><span>NET PAYABLE BY DISTRIBUTOR (Rs)</span><span>${fmt(c.net, 2)}</span></div>
   <div class="r-words">In words: ${esc(C.words(c.net))}</div>
-  ${!forPrint ? '<div class="r-box r-small" style="margin-top:10px">Payment account is added to the printed voucher only.</div>' : (b => `<div class="r-box" style="margin-top:10px;border-width:2px"><b>PAYMENT ACCOUNT</b> <span class="r-small">(deposit the net payable amount only in this account; do not send money to any other account)</span><div style="margin-top:4px">Account title: <b>${esc(b.title)}</b> &nbsp;·&nbsp; Bank: <b>${esc(b.bank)}</b></div><div>Account no.: <b>${b.acc ? esc(b.acc) : 'NOT SET (add it in Settings)'}</b>${b.iban ? ' &nbsp;·&nbsp; IBAN: <b>' + esc(b.iban) + '</b>' : ''}</div></div>`)(C.bankFor(c.net))}
+  ${!forPrint ? '<div class="r-box r-small" style="margin-top:10px">Payment account is added to the printed voucher only.</div>' : (b => { const col = b === C.BANKS.company ? '#0b4f8a' : '#9a3412'; return `<div class="r-box" style="margin-top:10px;border:3px solid ${col};color:${col};font-family:Arial,sans-serif;font-weight:700;font-size:15px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div>PAYMENT ACCOUNT</div><div>${esc(b.title)} &nbsp;·&nbsp; ${esc(b.bank)}</div><div style="font-size:20px;letter-spacing:1px">A/c ${b.acc ? esc(b.acc) : 'NOT SET (add it in Settings)'}</div>${b.iban ? `<div>IBAN ${esc(b.iban)}</div>` : ''}<div style="font-size:10px;font-weight:400">Deposit the net payable amount only in this account; do not send money to any other account.</div></div>`; })(C.bankFor(c.net))}
   <div class="r-band" style="background:none;color:#666;font-size:9px;margin-top:22px">PAYEES: NAME, DESIGNATION AND SIGNATURE</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px"><div>${sign}</div>
   <div><div class="r-sign" style="display:block;margin:0"><div class="ln" style="margin-top:30px">Distributor signature</div>

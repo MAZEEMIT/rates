@@ -82,13 +82,13 @@ test('bankFor: net payable 50,000 or less -> company account; above -> Hafiz Ghu
   assert.strictEqual(C.bankFor(50000.01).title, 'Hafiz Ghulam Ahsan');
 });
 test('no account number or IBAN in the public file', () => { ['company', 'personal'].forEach(k => { assert.strictEqual(C.BANKS[k].acc, ''); assert.strictEqual(C.BANKS[k].iban, ''); }); assert.ok(!/PK\d\d[A-Z]{4}\d{8,}/.test(html)); });
-test('wrong group stays in the SSR section: an Elegant product under an EXCELLENT heading counts as Excellent', () => {
+test('wrong group: counted in the price list group and called out in the message', () => {
   const price = [{ name: 'JAM E PODINA SYP', pack: '120 ml', dp: 76, g: 'Elegant' }], scheme = [{ name: 'JAM E PODINA SYP', pack: '120 ml', tp: 76, n: 12, m: 1, g: 'Elegant' }];
   const run = section => C.analyze({ layout: 'clicknet', check: [], info: [], rows: [{ code: '1', name: 'JAM E PODINA SYP', pack: '120 ml', tp: 76, section, opening: 0, purchase: 40, sales: 24, ret: 0, bonus: 2, bonusVal: 152, closing: 14, netVal: 1824 }] },
     { price, scheme, aliases: {}, overrides: {}, profile: {}, disc: { Elegant: 0.12, Excellent: 0.12, Sellvis: 0.10 } });
-  assert.strictEqual(run('EXCELLENT GROUP').byGroup.Excellent.units, 2);
-  assert.strictEqual(run('SELLVIS HEALTH CARE').byGroup.Sellvis.units, 2);
-  assert.strictEqual(run('MILLENIUM LABORATORIES').byGroup.Elegant.units, 2);
+  const A = run('EXCELLENT GROUP');
+  assert.strictEqual(A.byGroup.Elegant.units, 2); assert.strictEqual(A.byGroup.Excellent.units, 0);
+  assert.match(C.draftMessage({ name: 'T' }, A, 'Dec'), /JAM E PODINA SYP: Listed under Excellent in the SSR, belongs to Elegant/);
 });
 
 // #4 Team tab: CV reading fills what it can; the user checks every field.
